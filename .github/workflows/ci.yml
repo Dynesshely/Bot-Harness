@@ -40,7 +40,7 @@ jobs:
       - name: setup go (1.27.4)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: go 版本
         run: go version
@@ -81,7 +81,7 @@ jobs:
       - name: setup go (1.27.4)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: PostgreSQL gated tests
         env:
@@ -99,7 +99,7 @@ jobs:
       - name: setup go (1.27.4)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: gofmt（必须为空）
         run: |
@@ -132,7 +132,7 @@ jobs:
       - name: setup go (1.27.4)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: go build ./...
         run: go build ./...
@@ -157,7 +157,7 @@ jobs:
       - name: setup go (1.27.4)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: 安装 govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@latest
@@ -178,7 +178,7 @@ jobs:
       - name: setup go（1.27.4；配置键检查用 go run）
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
