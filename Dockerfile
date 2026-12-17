@@ -20,7 +20,7 @@ RUN pnpm build
 
 # --- stage 2: build the Go binary -------------------------------------------
 FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS build
-ARG VERSION=0.4.13
+ARG VERSION=0.4.14
 # Module proxy is overridable for mirrors / locked-down networks. The default
 # matches the Go toolchain; "direct" keeps a working fallback when
 # proxy.golang.org is unreachable.
@@ -44,7 +44,7 @@ RUN go build -trimpath -tags netgo \
 # subcommand, and Go handles SIGTERM directly. That keeps the runtime image
 # buildable even where apk's HTTPS fetches are blocked by a proxy.
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
-ARG VERSION=0.4.13
+ARG VERSION=0.4.14
 LABEL org.opencontainers.image.title="bot-harness" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.description="QQ group AI chat bot with a built-in admin panel" \

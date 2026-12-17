@@ -398,7 +398,7 @@ curl -s -H "Authorization: Bearer <token>" localhost:8080/api/status
 
 ## 版本与兼容
 
-当前版本 **0.4.13**。`0.x` 阶段 API 与配置键可能继续演进；破坏性变更会写入
+当前版本 **0.4.14**。`0.x` 阶段 API 与配置键可能继续演进；破坏性变更会写入
 [CHANGELOG.md](CHANGELOG.md) 与 [docs/DECISIONS.md](docs/DECISIONS.md)。
 
 - 完整变更：[CHANGELOG.md](CHANGELOG.md)

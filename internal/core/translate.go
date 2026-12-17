@@ -15,7 +15,11 @@ import (
 // only, not a second chance to rewrite the answer. Preserving emoji, line
 // breaks and quote markers keeps the delivered text structurally identical.
 const translateSystem = "你是专业翻译。只输出译文，不要解释、不要加前后缀、不要用代码块包裹。" +
-	"保留换行、emoji、引用标记和原有语气；不增删事实、数字或链接。"
+	"只翻译普通叙述文字；以下内容必须逐字保留原样，不得翻译、音译成拼音、改写或删除：" +
+	"人名、昵称、群昵称、群名、品牌/产品/项目名、机构名、专有名词、技术术语、梗和口头禅、" +
+	"颜文字、emoji、URL、代码、命令、数字、引用标记和换行。" +
+	"原文里已有的中文昵称或专有名词，在英文译文中也保留中文字形；回译成中文时不得把它们变成拼音或换成别的词。" +
+	"不确定是不是专有名词时就保留原文，不要猜。"
 
 type translateResult struct {
 	Text       string
@@ -87,7 +91,8 @@ func (d *Dispatcher) translateOnce(ctx context.Context, s settings.Settings, mod
 		Model: model,
 		Messages: []ai.Message{
 			{Role: ai.RoleSystem, Content: translateSystem},
-			{Role: ai.RoleUser, Content: "把下面内容直接翻译成" + target + "：\n\n" + text},
+			{Role: ai.RoleUser, Content: "把下面内容直接翻译成" + target +
+				"。保留所有昵称、专有名词和原样标记，不要音译成拼音：\n\n" + text},
 		},
 		Temperature: 0.1,
 		MaxTokens:   maxTokens,

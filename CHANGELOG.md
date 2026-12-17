@@ -5,6 +5,14 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.4.14] - 2026-12-17
+
+### Fixed
+
+- 翻译回环默认提示词要求原样保留昵称、群名、品牌/产品/项目名、机构名、专有名词、
+  技术术语、梗、颜文字、emoji、URL、代码、命令、数字、引用标记和换行；
+  禁止把中文昵称/专有名词音译成拼音后回译丢失原字。
+
 ## [0.4.13] - 2026-11-17
 
 ### Added
