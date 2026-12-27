@@ -43,6 +43,8 @@ var TableOrder = []string{
 	"affect_history",
 	"join_decisions",
 	"join_topics",
+	"identities",
+	"identity_names",
 	"memories",
 	"media",
 }
