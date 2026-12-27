@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dynesshely/bot-harness/internal/settings"
 )
@@ -114,8 +115,11 @@ func TestAdminRejectsEmptyCredentials(t *testing.T) {
 	mac := hmac.New(sha256.New, []byte(""))
 	mac.Write([]byte("bot-harness-admin-session-v1"))
 	forged := hex.EncodeToString(mac.Sum(nil))
-	if forged == h.server.deriveSession() {
-		t.Fatal("deriveSession must not produce a value for an empty token")
+	if h.server.adminTokenHash() != "" {
+		t.Fatal("an empty admin token must not produce a session fingerprint")
+	}
+	if h.server.signAccess("forged-session", time.Now()) != "" {
+		t.Fatal("an empty admin token must not sign an access cookie")
 	}
 	h.wantError(t, h.request(t, http.MethodGet, "/api/status", nil, adminTestWithCookie(forged)),
 		http.StatusUnauthorized, "unauthorized")

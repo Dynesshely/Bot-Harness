@@ -461,6 +461,7 @@ func migrationList(s *Store) []migration {
 		{"0017_messages_identity_context", s.migrationMessagesIdentityContext, s.migrationMessagesIdentityContext},
 		{"0018_memory_subject", s.migrationMemorySubject, s.migrationMemorySubject},
 		{"0019_identities", s.migrationIdentities, s.migrationIdentities},
+		{"0020_admin_sessions", s.migrationAdminSessions, s.migrationAdminSessions},
 	}
 }
 

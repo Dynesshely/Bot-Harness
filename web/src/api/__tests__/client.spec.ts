@@ -284,3 +284,22 @@ describe('toMessage', () => {
     expect(isAbortError('AbortError')).toBe(false)
   })
 })
+
+describe('refreshToken 自动续期', () => {
+  it('401 时调用 /auth/refresh 并重试原请求一次', async () => {
+    const onUnauthorized = vi.fn()
+    setUnauthorizedHandler(onUnauthorized)
+    fetchMock
+      .mockResolvedValueOnce(fakeResponse({ ok: false, error: { code: 'unauthorized', message: '过期' } }, 401))
+      .mockResolvedValueOnce(fakeResponse({ ok: true, data: { authenticated: true } }))
+      .mockResolvedValueOnce(fakeResponse({ ok: true, data: { hello: 'world' } }))
+    const data = await request<{ hello: string }>('/status')
+    expect(data.hello).toBe('world')
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/auth/refresh',
+      expect.objectContaining({ method: 'POST', credentials: 'same-origin' }),
+    )
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+})

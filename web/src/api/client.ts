@@ -63,6 +63,8 @@ export interface RequestOptions {
   signal?: AbortSignal
   /** 探测型请求（/auth/me、/auth/login）不触发全局跳转。 */
   skipAuthRedirect?: boolean
+  /** 内部：401 刷新成功后只重试一次，避免循环。 */
+  authRetried?: boolean
 }
 
 function isErrEnvelope(value: unknown): value is ErrEnvelope {
@@ -77,6 +79,43 @@ function isOkEnvelope(value: unknown): value is OkEnvelope<unknown> {
   return candidate.ok === true
 }
 
+let refreshInflight: Promise<boolean> | null = null
+
+/**
+ * Try the rotating refresh-token endpoint once. All concurrent 401s share the
+ * same request; the server rotates both cookies and rejects replay.
+ */
+export function refreshAuthSession(): Promise<boolean> {
+  if (refreshInflight) return refreshInflight
+  refreshInflight = (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      })
+      if (response.status >= 400) return false
+      const raw = await response.text()
+      let parsed: unknown = null
+      if (raw) {
+        try {
+          parsed = JSON.parse(raw)
+        } catch {
+          parsed = null
+        }
+      }
+      if (!isOkEnvelope(parsed)) return false
+      const data = (parsed as OkEnvelope<{ authenticated?: boolean }>).data
+      return Boolean(data?.authenticated)
+    } catch {
+      return false
+    } finally {
+      refreshInflight = null
+    }
+  })()
+  return refreshInflight
+}
+
 function handleUnauthorized(skipAuthRedirect: boolean | undefined): void {
   if (!skipAuthRedirect) unauthorizedHandler?.()
 }
@@ -89,7 +128,7 @@ export async function requestEnvelope<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<OkEnvelope<T>> {
-  const { method = 'GET', query, body, signal, skipAuthRedirect } = options
+  const { method = 'GET', query, body, signal, skipAuthRedirect, authRetried } = options
   const url = `${API_BASE}${path}${buildQuery(query)}`
 
   let response: Response
@@ -107,6 +146,14 @@ export async function requestEnvelope<T>(
   } catch (error) {
     if (isAbortError(error)) throw error
     throw new ApiError('network_error', '无法连接后端服务，请确认服务正在运行', 0)
+  }
+
+  if (response.status === 401 && !skipAuthRedirect && !authRetried) {
+    if (await refreshAuthSession()) {
+      return requestEnvelope<T>(path, { ...options, authRetried: true })
+    }
+    handleUnauthorized(skipAuthRedirect)
+    throw new ApiError('unauthorized', '登录状态已失效，请重新登录', 401)
   }
 
   const raw = await response.text()

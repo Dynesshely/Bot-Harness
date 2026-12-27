@@ -45,6 +45,7 @@ var TableOrder = []string{
 	"join_topics",
 	"identities",
 	"identity_names",
+	"admin_sessions",
 	"memories",
 	"media",
 }
