@@ -87,7 +87,7 @@ docker compose up -d --build
 docker compose logs -f        # 首次启动打印随机后台口令
 ```
 
-打开 <http://127.0.0.1:8080>（宿主端口可用 `.env` 的 `ADMIN_PORT` 改，容器内仍是 8080），用后台口令登录。之后随时取：
+打开 <http://127.0.0.1:8080>（宿主端口可用 `.env` 的 `ADMIN_PORT` 改，容器内仍是 8080），用后台口令登录。浏览器会通过 HttpOnly 的 refresh cookie 自动续期，长期不用重复输入口令。之后随时取：
 
 ```bash
 docker exec bot-harness /app/bot-harness token
