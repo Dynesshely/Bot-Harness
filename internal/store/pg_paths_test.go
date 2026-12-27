@@ -229,13 +229,13 @@ func TestPostgresTableColumns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tableColumns(messages): %v", err)
 	}
-	for _, want := range []string{"id", "conversation_id", "addressed", "created_at"} {
+	for _, want := range []string{"id", "conversation_id", "addressed", "created_at", "msg_id", "ref_msg_idx", "quoted_text", "mentions"} {
 		if !cols[want] {
 			t.Fatalf("tableColumns(messages) is missing %q: %v", want, cols)
 		}
 	}
-	if len(cols) != 12 {
-		t.Fatalf("tableColumns(messages) returned %d columns, want 12: %v", len(cols), cols)
+	if len(cols) != 16 {
+		t.Fatalf("tableColumns(messages) returned %d columns, want 16: %v", len(cols), cols)
 	}
 }
 

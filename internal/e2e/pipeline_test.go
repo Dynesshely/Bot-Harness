@@ -3036,9 +3036,24 @@ func TestOutboundQuoteIndexIsStored(t *testing.T) {
 	h.dis.HandlePayload(context.Background(), groupAtMessage("QQ6", "G1", "U1", "小明", "你好"))
 	h.waitForSent(t, 1)
 
-	msgs, err := h.st.RecentMessages(context.Background(), core.EncodeConversationID("group:G1:U1"), 10, false)
-	if err != nil {
-		t.Fatalf("recent: %v", err)
+	// The quote index is patched after the HTTP send returns, but waitForSent
+	// only waits for the platform request; poll briefly so the race does not
+	// make the test flaky under -race / slow CI.
+	deadline := time.Now().Add(3 * time.Second)
+	var msgs []store.Message
+	var err error
+	for {
+		msgs, err = h.st.RecentMessages(context.Background(), core.EncodeConversationID("group:G1:U1"), 10, false)
+		if err != nil {
+			t.Fatalf("recent: %v", err)
+		}
+		if len(msgs) == 2 && msgs[0].QuoteIndex == "REFIDX_QQ6" && msgs[1].QuoteIndex == "REFIDX_SENT" {
+			break
+		}
+		if time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 	if len(msgs) != 2 {
 		t.Fatalf("expected 2 rows, got %d", len(msgs))
