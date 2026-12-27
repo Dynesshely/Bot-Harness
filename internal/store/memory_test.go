@@ -31,6 +31,11 @@ func TestMemoriesAreScopedAndNeverCrossGroups(t *testing.T) {
 	if _, err := s.AddMemory(ctx, MemoryInput{Scope: MemoryGlobal, Text: "全局：这个机器人叫小助手"}); err != nil {
 		t.Fatalf("add: %v", err)
 	}
+	// An empty group_openid row is the old C2C bug shape; it must never match
+	// every private chat or every group.
+	if _, err := s.AddMemory(ctx, MemoryInput{Scope: MemoryGroup, GroupOpenID: "", Text: "孤儿群记忆"}); err != nil {
+		t.Fatalf("add orphan: %v", err)
+	}
 
 	for _, tc := range []struct {
 		name  string

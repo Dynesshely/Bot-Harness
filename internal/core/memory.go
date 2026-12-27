@@ -57,7 +57,16 @@ func (d *Dispatcher) memoryBlock(ctx context.Context, in *Inbound, s settings.Se
 	var b strings.Builder
 	b.WriteString("【你记得的事（来自过去的对话，按需使用，不确定就别当成事实说）】")
 	for _, m := range hits {
-		fmt.Fprintf(&b, "\n- %s", m.Text)
+		scopeLabel := ""
+		switch m.Scope {
+		case store.MemoryGroup:
+			scopeLabel = "[群记忆] "
+		case store.MemoryMember:
+			scopeLabel = "[个人记忆] "
+		case store.MemoryGlobal:
+			scopeLabel = "[全局记忆] "
+		}
+		fmt.Fprintf(&b, "\n- %s%s", scopeLabel, m.Text)
 		ids = append(ids, m.ID)
 	}
 	if err := d.st.TouchMemories(ctx, ids); err != nil {
@@ -201,7 +210,7 @@ func (t *rememberTool) Run(ctx context.Context, raw json.RawMessage, env *tools.
 	switch args.Scope {
 	case "", "group", "member":
 		if args.Scope == "group" && !env.IsGroup {
-			return tools.Result{Text: "这是私聊，没有群记忆可写；已按个人记忆保存。"}, t.save(ctx, store.MemoryGroup, groupOpenID, memberOpenID, text)
+			return tools.Result{Text: "这是私聊，没有群记忆可写；已按个人记忆保存。"}, t.save(ctx, store.MemoryMember, "", memberOpenID, text)
 		}
 		if args.Scope == "member" && env.IsGroup {
 			return tools.Result{Text: "群里不能写个人记忆（会泄露隐私），已按群记忆保存。"}, t.save(ctx, scope, groupOpenID, memberOpenID, text)
@@ -296,9 +305,11 @@ const extractPrompt = `从下面这一轮对话里，提取值得长期记住的
 要求：
 - 只提取 0~2 条；没有就输出 []
 - 每条是一句独立、可脱离上下文理解的陈述
+- 必须写明事实属于谁（用对话中给出的说话人标签，如「小明#1a2b3c4d」），不要把当前发言人的偏好写成其他群友的
 - 不要提取寒暄、情绪、一次性的问题，也不要复述整段对话
 只输出 JSON 数组，形如 [{"text":"小明养了一只叫豆豆的猫","kind":"fact"}]
 对话：
+当前发言人：%s
 用户：%s
 助手：%s`
 
@@ -341,7 +352,7 @@ func (d *Dispatcher) extractMemories(conversationID string, in *Inbound, cfg set
 
 		res, err := d.backgroundChat(ctx, ai.ChatRequest{
 			Model:       s.Model,
-			Messages:    []ai.Message{{Role: ai.RoleUser, Content: fmt.Sprintf(extractPrompt, userText, reply)}},
+			Messages:    []ai.Message{{Role: ai.RoleUser, Content: fmt.Sprintf(extractPrompt, inboundSpeakerTag(in), userText, reply)}},
 			Temperature: 0,
 			MaxTokens:   400,
 			Stream:      false,

@@ -581,6 +581,7 @@ func (d *Dispatcher) DispatchMessage(ctx context.Context, p *qq.Payload, ev *qq.
 		MemberName:    ev.Author.DisplayName(),
 		Content:       ev.Text(),
 		QuotedText:    ev.QuotedText(),
+		Mentions:      ev.Mentions,
 		AtBot:         addressedToBot,
 		MentionedBot:  botMentions > 0,
 		SelfMentioned: selfMentioned,
@@ -702,7 +703,7 @@ func (d *Dispatcher) route(in *Inbound) {
 		d.finishRecord(rec, "ignored", reason, 0)
 	}
 
-	if strings.TrimSpace(in.Content) == "" {
+	if strings.TrimSpace(in.Content) == "" && strings.TrimSpace(in.QuotedText) == "" && len(in.Attachments) == 0 {
 		drop("empty content")
 		return
 	}

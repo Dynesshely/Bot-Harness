@@ -2244,13 +2244,20 @@ func (s *Store) VisibleMemories(ctx context.Context, scope, groupOpenID, memberO
 	if limit <= 0 || limit > 500 {
 		limit = 60
 	}
+	conditions := []string{"scope = 'global'"}
+	args := []any{}
+	if strings.TrimSpace(groupOpenID) != "" {
+		conditions = append(conditions, "(scope = 'group' AND group_openid = ?)")
+		args = append(args, groupOpenID)
+	}
+	if strings.TrimSpace(memberOpenID) != "" {
+		conditions = append(conditions, "(scope = 'member' AND member_openid = ?)")
+		args = append(args, memberOpenID)
+	}
 	sqlText := `SELECT id, scope, group_openid, member_openid, kind, text, source, salience, hits,
 	                  last_used_at, created_at
 	           FROM memories
-	           WHERE ((scope = 'global')
-	                  OR (scope = 'group' AND group_openid = ?)
-	                  OR (scope = 'member' AND member_openid = ?))`
-	args := []any{groupOpenID, memberOpenID}
+	           WHERE (` + strings.Join(conditions, " OR ") + `)`
 	if strings.TrimSpace(query) != "" {
 		sqlText += ` AND text LIKE '%' || ? || '%'`
 		args = append(args, query)

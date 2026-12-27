@@ -1110,16 +1110,21 @@ func TestSharedContextSeesOtherMembers(t *testing.T) {
 		t.Fatalf("recent: %v", err)
 	}
 	var userTurns []string
+	var userSpeakers []store.Message
 	for _, m := range msgs {
 		if m.Role == "user" {
 			userTurns = append(userTurns, m.Content)
+			userSpeakers = append(userSpeakers, m)
 		}
 	}
 	if len(userTurns) != 2 {
 		t.Fatalf("expected two shared user turns, got %#v", userTurns)
 	}
-	if !strings.Contains(userTurns[0], "小明") || !strings.Contains(userTurns[1], "小红") {
-		t.Fatalf("shared turns should be prefixed with the speaker: %#v", userTurns)
+	if userTurns[0] != "第一个问题" || userTurns[1] != "第二个问题" {
+		t.Fatalf("shared rows must keep raw content; identity is rendered by the model context: %#v", userTurns)
+	}
+	if len(userSpeakers) != 2 || userSpeakers[0].Speaker != "小明" || userSpeakers[1].Speaker != "小红" || userSpeakers[0].SpeakerOpenID != "U1" || userSpeakers[1].SpeakerOpenID != "U2" {
+		t.Fatalf("shared rows lost speaker identity: %#v", userSpeakers)
 	}
 
 	perMember := core.EncodeConversationID("group:G1:U1")
@@ -2515,7 +2520,7 @@ func TestUnaddressedMessagesEnterContextInPerMemberScope(t *testing.T) {
 		joined = append(joined, contentText(m))
 	}
 	all := strings.Join(joined, "\n")
-	if !strings.Contains(all, "小明：今天天气不错") {
+	if !strings.Contains(all, "小明#"+qq.StableKey("U1")+": 今天天气不错") {
 		t.Fatalf("自己未 @ 的发言应带昵称进入上下文，实际：\n%s", all)
 	}
 	// C1 隔离：别人的闲聊属于他们各自的会话，不应出现在这里
@@ -2544,7 +2549,7 @@ func TestUnaddressedMessagesEnterContextInSharedScope(t *testing.T) {
 		joined = append(joined, contentText(m))
 	}
 	all := strings.Join(joined, "\n")
-	for _, want := range []string{"小明：今天天气不错", "小红：是呀，适合出去玩"} {
+	for _, want := range []string{"小明#" + qq.StableKey("U1") + ": 今天天气不错", "小红#" + qq.StableKey("U2") + ": 是呀，适合出去玩"} {
 		if !strings.Contains(all, want) {
 			t.Fatalf("共享上下文应包含 %q，实际：\n%s", want, all)
 		}

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dynesshely/bot-harness/internal/qq"
 	"github.com/dynesshely/bot-harness/internal/settings"
 	"github.com/dynesshely/bot-harness/internal/store"
 )
@@ -270,15 +271,15 @@ func TestJoinGateWaitRetryBypassesCooldownOnlyForWait(t *testing.T) {
 func TestBuildJoinGateContextUsesIDsAndTruncates(t *testing.T) {
 	content := strings.Repeat("字", joinGateMessageRunes+20)
 	recent := []store.GroupMessage{
-		{ID: 11, ConversationID: "c1", Role: "user", Speaker: "小明", Content: content},
-		{ID: 12, ConversationID: "c1", Role: "assistant", Speaker: "小助手", Content: "旧回复一"},
-		{ID: 13, ConversationID: "c1", Role: "assistant", Speaker: "小助手", Content: "旧回复二"},
-		{ID: 14, ConversationID: "c1", Role: "assistant", Speaker: "小助手", Content: "旧回复三"},
+		{ID: 11, ConversationID: "c1", Role: "user", Speaker: "小明", SpeakerOpenID: "U1", Content: content},
+		{ID: 12, ConversationID: "c1", Role: "assistant", Speaker: "小助手", SpeakerOpenID: "BOT", Content: "旧回复一"},
+		{ID: 13, ConversationID: "c1", Role: "assistant", Speaker: "小助手", SpeakerOpenID: "BOT", Content: "旧回复二"},
+		{ID: 14, ConversationID: "c1", Role: "assistant", Speaker: "小助手", SpeakerOpenID: "BOT", Content: "旧回复三"},
 	}
-	current := &Inbound{MemberName: "小红", Content: "有人会 Go 吗"}
+	current := &Inbound{MemberName: "小红", MemberOpenID: "U2", Content: "有人会 Go 吗"}
 	text, allowed := buildJoinGateContext(recent, "c1", current)
 
-	if !strings.Contains(text, "[#11] 小明: ") {
+	if !strings.Contains(text, "[#11] 小明#"+qq.StableKey("U1")+": ") {
 		t.Fatalf("recent message lost its id/name label:\n%s", text)
 	}
 	if !strings.Contains(text, strings.Repeat("字", joinGateMessageRunes)) ||
@@ -286,7 +287,7 @@ func TestBuildJoinGateContextUsesIDsAndTruncates(t *testing.T) {
 		t.Fatalf("history content must be capped at %d runes", joinGateMessageRunes)
 	}
 	lines := strings.Split(text, "\n")
-	if lines[len(lines)-1] != "[#0] 小红: 有人会 Go 吗" {
+	if lines[len(lines)-1] != "[#0] 小红#"+qq.StableKey("U2")+": 有人会 Go 吗" {
 		t.Fatalf("current message must be the last line, got %q", lines[len(lines)-1])
 	}
 	if !allowed[0] || !allowed[11] {
@@ -308,32 +309,32 @@ func TestBuildJoinGateContextUsesIDsAndTruncates(t *testing.T) {
 // 引用窗口外的消息不得编造 id。
 func TestBuildJoinGateContextAnnotatesQuotes(t *testing.T) {
 	recent := []store.GroupMessage{
-		{ID: 21, ConversationID: "c1", Role: "user", Speaker: "小明", Content: "有人会 Go 吗", QuoteIndex: "REF_Q_USER"},
-		{ID: 22, ConversationID: "c1", Role: "assistant", Speaker: "小助手", Content: "我会一点", QuoteIndex: "REF_Q_BOT"},
+		{ID: 21, ConversationID: "c1", Role: "user", Speaker: "小明", SpeakerOpenID: "U1", Content: "有人会 Go 吗", QuoteIndex: "REF_Q_USER"},
+		{ID: 22, ConversationID: "c1", Role: "assistant", Speaker: "小助手", SpeakerOpenID: "BOT", Content: "我会一点", QuoteIndex: "REF_Q_BOT"},
 	}
-	current := &Inbound{MemberName: "小红", Content: "真的吗", RefMsgIndex: "REF_Q_USER"}
+	current := &Inbound{MemberName: "小红", MemberOpenID: "U2", Content: "真的吗", RefMsgIndex: "REF_Q_USER"}
 	text, _ := buildJoinGateContext(recent, "c1", current)
 	lines := strings.Split(text, "\n")
 	if !strings.Contains(lines[len(lines)-1], "（回复 [#21]）") {
 		t.Fatalf("quote of a window message not annotated: %q", lines[len(lines)-1])
 	}
-	if !strings.Contains(text, "[#21] 小明: 有人会 Go 吗（当前消息引用了这条）") {
+	if !strings.Contains(text, "[#21] 小明#"+qq.StableKey("U1")+": 有人会 Go 吗（当前消息引用了这条）") {
 		t.Fatalf("quoted window line not marked:\n%s", text)
 	}
 
 	// 引用机器人：目标语义是「你」，而不是某个 [#id]。
-	current = &Inbound{MemberName: "小红", Content: "真的吗", RefMsgIndex: "REF_Q_BOT"}
+	current = &Inbound{MemberName: "小红", MemberOpenID: "U2", Content: "真的吗", RefMsgIndex: "REF_Q_BOT"}
 	text, _ = buildJoinGateContext(recent, "c1", current)
 	lines = strings.Split(text, "\n")
 	if !strings.Contains(lines[len(lines)-1], "（回复 你）") {
 		t.Fatalf("quote of the bot not annotated as 你: %q", lines[len(lines)-1])
 	}
-	if !strings.Contains(text, "[bot] 小助手: 我会一点（当前消息引用了这条）") {
+	if !strings.Contains(text, "[bot] 小助手#"+qq.StableKey("BOT")+": 我会一点（当前消息引用了这条）") {
 		t.Fatalf("quoted bot line not marked:\n%s", text)
 	}
 
 	// 引用窗口外的消息：仍要给出提示，但不能编造 id。
-	current = &Inbound{MemberName: "小红", Content: "真的吗", RefMsgIndex: "REF_UNKNOWN"}
+	current = &Inbound{MemberName: "小红", MemberOpenID: "U2", Content: "真的吗", RefMsgIndex: "REF_UNKNOWN"}
 	text, _ = buildJoinGateContext(recent, "c1", current)
 	lines = strings.Split(text, "\n")
 	if !strings.Contains(lines[len(lines)-1], "（引用了窗口外的一条消息）") {
@@ -341,7 +342,7 @@ func TestBuildJoinGateContextAnnotatesQuotes(t *testing.T) {
 	}
 
 	// 没有引用时不能凭空加标注。
-	current = &Inbound{MemberName: "小红", Content: "真的吗"}
+	current = &Inbound{MemberName: "小红", MemberOpenID: "U2", Content: "真的吗"}
 	text, _ = buildJoinGateContext(recent, "c1", current)
 	if strings.Contains(text, "（回复") || strings.Contains(text, "当前消息引用了这条") {
 		t.Fatalf("no reference must produce no annotation:\n%s", text)
@@ -349,14 +350,14 @@ func TestBuildJoinGateContextAnnotatesQuotes(t *testing.T) {
 }
 func TestBuildJoinGateContextSkipsOtherConversationsBotReplies(t *testing.T) {
 	recent := []store.GroupMessage{
-		{ID: 21, ConversationID: "other", Role: "assistant", Speaker: "小助手", Content: "别人的会话"},
-		{ID: 22, ConversationID: "mine", Role: "assistant", Speaker: "小助手", Content: "我的会话"},
+		{ID: 21, ConversationID: "other", Role: "assistant", Speaker: "小助手", SpeakerOpenID: "BOT", Content: "别人的会话"},
+		{ID: 22, ConversationID: "mine", Role: "assistant", Speaker: "小助手", SpeakerOpenID: "BOT", Content: "我的会话"},
 	}
 	text, _ := buildJoinGateContext(recent, "mine", &Inbound{Content: "继续"})
 	if strings.Contains(text, "别人的会话") {
 		t.Fatalf("bot replies from another conversation leaked in:\n%s", text)
 	}
-	if !strings.Contains(text, "[bot] 小助手: 我的会话") {
+	if !strings.Contains(text, "[bot] 小助手#"+qq.StableKey("BOT")+": 我的会话") {
 		t.Fatalf("same-conversation bot reply missing:\n%s", text)
 	}
 }

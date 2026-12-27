@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/dynesshely/bot-harness/internal/core"
+	"github.com/dynesshely/bot-harness/internal/qq"
 )
 
 func TestQuotedTextReachesModel(t *testing.T) {
@@ -35,5 +38,75 @@ func TestQuotedTextReachesModel(t *testing.T) {
 	}
 	if !strings.Contains(user, "引用消息") || !strings.Contains(user, "被引用的原始内容") {
 		t.Fatalf("quoted text missing from model input: %q", user)
+	}
+}
+func TestPureQuoteDoesNotBecomeSenderContent(t *testing.T) {
+	h := newHarness(t)
+	p := groupAtMessage("QT2", "G1", "U1", "小明", "")
+	var d map[string]any
+	if err := json.Unmarshal(p.D, &d); err != nil {
+		t.Fatal(err)
+	}
+	d["msg_elements"] = []any{map[string]any{
+		"author":  map[string]any{"username": "小红", "member_openid": "U2"},
+		"content": "被引用的原始内容",
+	}}
+	d["message_scene"] = map[string]any{"ext": []string{"ref_msg_idx=REFIDX_Q2", "msg_idx=REFIDX_M2"}}
+	p.D, _ = json.Marshal(d)
+	h.dis.HandlePayload(context.Background(), p)
+	h.waitForSent(t, 1)
+	h.mu.Lock()
+	body := h.lastAIBody
+	h.mu.Unlock()
+	raw, _ := body["messages"].([]any)
+	var all strings.Builder
+	for _, item := range raw {
+		m, _ := item.(map[string]any)
+		all.WriteString(contentText(m) + "\n")
+	}
+	got := all.String()
+	if !strings.Contains(got, "被引用的原始内容") {
+		t.Fatalf("quote text must still reach the model: %s", got)
+	}
+	if !strings.Contains(got, "小红#"+qq.StableKey("U2")) {
+		t.Fatalf("quoted author should carry a stable tag: %s", got)
+	}
+	if !strings.Contains(got, "小明#"+qq.StableKey("U1")+": [仅引用消息]") {
+		t.Fatalf("current speaker should be labelled and not replaced by the quote: %s", got)
+	}
+	convID := core.EncodeConversationID("group:G1:U1")
+	rows, err := h.st.RecentMessages(context.Background(), convID, 10, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.Role == "user" && strings.Contains(r.Content, "被引用的原始内容") {
+			t.Fatalf("quoted text must not be stored as the sender's content: %#v", r)
+		}
+	}
+}
+
+func TestMentionsReachModelWithStableTags(t *testing.T) {
+	h := newHarness(t)
+	p := groupAtMessage("MT1", "G1", "U1", "小明", "<@U2> 看一下")
+	var d map[string]any
+	if err := json.Unmarshal(p.D, &d); err != nil {
+		t.Fatal(err)
+	}
+	d["mentions"] = []any{map[string]any{"username": "小红", "member_openid": "U2"}}
+	p.D, _ = json.Marshal(d)
+	h.dis.HandlePayload(context.Background(), p)
+	h.waitForSent(t, 1)
+	h.mu.Lock()
+	body := h.lastAIBody
+	h.mu.Unlock()
+	raw, _ := body["messages"].([]any)
+	var all strings.Builder
+	for _, item := range raw {
+		m, _ := item.(map[string]any)
+		all.WriteString(contentText(m) + "\n")
+	}
+	if !strings.Contains(all.String(), "[提及：@小红#"+qq.StableKey("U2")+"]") {
+		t.Fatalf("mention target missing from model input: %s", all.String())
 	}
 }

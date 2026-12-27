@@ -212,7 +212,7 @@ func (d *Dispatcher) decideCommitment(ctx context.Context, s settings.Settings, 
 	}
 	recent := d.recentCommitmentContext(ctx, c)
 	memories := d.commitmentDoNotDisturbMemories(ctx, c)
-	statuses := d.humanStatusDecisionLines(ctx, c.ConversationID)
+	statuses := d.humanStatusDecisionLines(ctx, c.ConversationID, c.CreatorOpenID)
 	created, _ := time.Parse(time.RFC3339, c.CreatedAt)
 	lastNudge := "从未"
 	if c.LastNudgeAt != "" {

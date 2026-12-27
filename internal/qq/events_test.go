@@ -48,7 +48,11 @@ func TestQuotedTextExtractsAuthorAndContent(t *testing.T) {
 	if got := e.QuotedText(); !strings.Contains(got, "小明") || !strings.Contains(got, "被引用的原始内容") {
 		t.Fatalf("quoted text = %q", got)
 	}
-	if got := (&MessageEvent{Content: "", MsgElements: e.MsgElements}).QuotedText(); got != "" {
-		t.Fatalf("empty top-level content must use Text() fallback, got %q", got)
+	pure := &MessageEvent{Content: "", MsgElements: e.MsgElements, MessageScene: MessageScene{Ext: []string{"ref_msg_idx=REFIDX_1"}}}
+	if got := pure.Text(); got != "" {
+		t.Fatalf("pure quote must not leak into sender content, got %q", got)
+	}
+	if got := pure.QuotedText(); !strings.Contains(got, "小明") || !strings.Contains(got, "被引用的原始内容") {
+		t.Fatalf("pure quote must be returned as quoted text, got %q", got)
 	}
 }
