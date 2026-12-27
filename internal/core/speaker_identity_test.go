@@ -56,3 +56,24 @@ func TestCurrentSpeakerBlockAndMentions(t *testing.T) {
 		t.Fatalf("mention block = %q", got)
 	}
 }
+func TestRenderHistoryMessageCarriesQuoteAndMentions(t *testing.T) {
+	m := store.Message{
+		Role: "user", Content: "那文件呢", Speaker: "小明", SpeakerOpenID: "U1",
+		Kind: store.KindObserved, CreatedAt: "2026-12-27T10:00:00+08:00",
+		QuotedText: "小红#" + qq.StableKey("U2") + "：明天发你",
+		Mentions:   "[提及：@小明#" + qq.StableKey("U1") + "]",
+	}
+	role, got := renderHistoryMessage(m)
+	if role != "user" {
+		t.Fatalf("role = %q", role)
+	}
+	for _, want := range []string{
+		"小明#" + qq.StableKey("U1"),
+		"↳ 引用：小红#" + qq.StableKey("U2") + "：明天发你",
+		"[提及：@小明#" + qq.StableKey("U1") + "]",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("history line missing %q: %q", want, got)
+		}
+	}
+}

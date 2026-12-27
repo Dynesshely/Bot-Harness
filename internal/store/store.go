@@ -460,6 +460,7 @@ func migrationList(s *Store) []migration {
 		{"0016_conversation_summaries", s.migrationConversationSummaries, nil},
 		{"0017_messages_identity_context", s.migrationMessagesIdentityContext, s.migrationMessagesIdentityContext},
 		{"0018_memory_subject", s.migrationMemorySubject, s.migrationMemorySubject},
+		{"0019_identities", s.migrationIdentities, s.migrationIdentities},
 	}
 }
 
@@ -1167,6 +1168,9 @@ RETURNING id`,
 	if err != nil {
 		// Nothing inserted: report 0 together with the error, as before.
 		return 0, err
+	}
+	if strings.TrimSpace(in.SpeakerOpenID) != "" {
+		s.RecordIdentity(ctx, in.Speaker, in.SpeakerOpenID, in.Role == "assistant" || in.Kind == KindObservedBot)
 	}
 	return id, nil
 }
