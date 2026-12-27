@@ -8,6 +8,7 @@ import (
 
 	"github.com/dynesshely/bot-harness/internal/core"
 	"github.com/dynesshely/bot-harness/internal/qq"
+	"github.com/dynesshely/bot-harness/internal/store"
 )
 
 func TestQuotedTextReachesModel(t *testing.T) {
@@ -79,10 +80,35 @@ func TestPureQuoteDoesNotBecomeSenderContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var quotedRow *store.Message
 	for _, r := range rows {
-		if r.Role == "user" && strings.Contains(r.Content, "被引用的原始内容") {
-			t.Fatalf("quoted text must not be stored as the sender's content: %#v", r)
+		if r.Role == "user" {
+			rr := r
+			quotedRow = &rr
+			if strings.Contains(r.Content, "被引用的原始内容") {
+				t.Fatalf("quoted text must not be stored as the sender's content: %#v", r)
+			}
 		}
+	}
+	if quotedRow == nil || quotedRow.MsgID != "QT2" || !strings.Contains(quotedRow.QuotedText, "被引用的原始内容") {
+		t.Fatalf("quote context must be persisted separately: %#v", quotedRow)
+	}
+	// The next turn's history must still carry the quote relation as a line
+	// under the sender, with the quoted author's stable tag.
+	p2 := groupAtMessage("QT3", "G1", "U1", "小明", "那我等你回复")
+	h.dis.HandlePayload(context.Background(), p2)
+	h.waitForSent(t, 2)
+	h.mu.Lock()
+	body2 := h.lastAIBody
+	h.mu.Unlock()
+	raw2, _ := body2["messages"].([]any)
+	var all2 strings.Builder
+	for _, item := range raw2 {
+		m, _ := item.(map[string]any)
+		all2.WriteString(contentText(m) + "\n")
+	}
+	if !strings.Contains(all2.String(), "↳ 引用：小红#"+qq.StableKey("U2")) {
+		t.Fatalf("history lost the persisted quote attribution: %s", all2.String())
 	}
 }
 

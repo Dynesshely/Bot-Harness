@@ -54,7 +54,9 @@ func (d *Dispatcher) observeBot(ctx context.Context, p *qq.Payload, ev *qq.Messa
 			ConversationID: convID, Role: "user", Content: content,
 			Speaker: author, SpeakerOpenID: authorOpenID,
 			QuoteIndex: ev.MessageScene.Get("msg_idx"),
-			Kind:       store.KindObservedBot, Tokens: tokens,
+			MsgID:      ev.ID, RefMsgIdx: ev.MessageScene.Get("ref_msg_idx"), QuotedText: ev.QuotedText(),
+			Mentions: mentionBlock(ev.Mentions),
+			Kind:     store.KindObservedBot, Tokens: tokens,
 		}); err != nil {
 			d.log.Warn("failed to store another bot's message", "component", "store",
 				"conversation", convID, "error", err.Error())
@@ -94,7 +96,9 @@ func (d *Dispatcher) observe(in *Inbound, conv convTarget) {
 		ConversationID: conv.ID, Role: "user", Content: in.Content,
 		Speaker: in.MemberName, SpeakerOpenID: in.MemberOpenID,
 		QuoteIndex: in.QuoteIndex,
-		Kind:       store.KindObserved, Tokens: tokens,
+		MsgID:      in.MsgID, RefMsgIdx: in.RefMsgIndex, QuotedText: in.QuotedText,
+		Mentions: mentionBlock(in.Mentions),
+		Kind:     store.KindObserved, Tokens: tokens,
 		// 旁观发言正是主动额度要统计的那类人类消息。
 		Addressed:   false,
 		Attachments: in.Attachments,

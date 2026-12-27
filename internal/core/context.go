@@ -73,6 +73,11 @@ type Inbound struct {
 	// sees needs the current|quoted distinction, while the store keeps a flat
 	// attachment list.
 	MediaRefs []MediaRef
+	// Batch carries the later messages folded into this debounced turn, in
+	// arrival order. They were already observed into the timeline; processMessage
+	// removes those observed rows from history and renders them here so the
+	// model sees the real order (leader first, not last).
+	Batch []*Inbound
 }
 
 // Media sources for Inbound.MediaRefs.

@@ -98,6 +98,12 @@ func renderHistoryMessage(m store.Message) (string, string) {
 	if strings.TrimSpace(content) == "" {
 		content = "[附件或空消息]"
 	}
+	if q := strings.TrimSpace(m.QuotedText); q != "" {
+		content += "\n   ↳ 引用：" + strings.ReplaceAll(q, "\n", "\n     ")
+	}
+	if mentions := strings.TrimSpace(m.Mentions); mentions != "" {
+		content += "\n   " + mentions
+	}
 	prefix := messageSpeakerTag(m)
 	if ts := shortMessageTime(m.CreatedAt); ts != "" {
 		prefix = "[" + ts + "] " + prefix

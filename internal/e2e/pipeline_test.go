@@ -5524,3 +5524,31 @@ func TestDebounceCancelledContextDoesNotPanic(t *testing.T) {
 		t.Fatalf("取消应记为 ignored/debounce cancelled，实际 %q/%q", found.Status, found.Error)
 	}
 }
+
+// The debounced leader must remain before the folded messages in the model
+// input; earlier builds read the later rows from history first and then
+// appended the leader as the current message, reversing the conversation.
+func TestDebounceKeepsArrivalOrderInModelInput(t *testing.T) {
+	h := newHarness(t)
+	debouncePatch(t, h, `"context_mode":"shared"`)
+
+	h.dis.HandlePayload(context.Background(), groupAnyMessage("DBO1", "G1", "U1", "小明", "第一句"))
+	time.Sleep(80 * time.Millisecond)
+	h.dis.HandlePayload(context.Background(), groupAnyMessage("DBO2", "G1", "U2", "小红", "第二句"))
+	h.waitForSent(t, 1)
+
+	var last string
+	for _, m := range lastAIMessages(t, h) {
+		if m["role"] == "user" {
+			last = contentText(m)
+		}
+	}
+	firstAt := strings.Index(last, "小明#"+qq.StableKey("U1")+": 第一句")
+	secondAt := strings.Index(last, "小红#"+qq.StableKey("U2")+": 第二句")
+	if firstAt < 0 || secondAt < 0 || firstAt > secondAt {
+		t.Fatalf("debounced batch must keep leader before later messages, got: %s", last)
+	}
+	if strings.Count(last, "第二句") != 1 {
+		t.Fatalf("folded message should appear once, got: %s", last)
+	}
+}

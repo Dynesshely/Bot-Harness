@@ -816,6 +816,7 @@ func (d *Dispatcher) route(in *Inbound) {
 						return
 					}
 					d.debounce.pop(in.GroupOpenID)
+					in.Batch = batch.laterMembers()
 					d.dispatchToWorker(in, cfg, conv, rec)
 				}()
 				return
