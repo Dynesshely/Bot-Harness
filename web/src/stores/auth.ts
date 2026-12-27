@@ -72,3 +72,22 @@ export function resetAuth(): void {
   state.username = ''
   state.authMode = ''
 }
+
+/**
+ * Keep the refresh token sliding while the page stays open. A transient network
+ * failure is ignored; the next protected request's 401 handler decides whether
+ * the session is genuinely gone.
+ */
+export async function keepSessionAlive(): Promise<boolean> {
+  if (!state.authenticated) return false
+  try {
+    const result = await authApi.refresh()
+    if (result?.authenticated) {
+      state.authenticated = true
+      return true
+    }
+  } catch {
+    /* transient failure: let the next API call decide */
+  }
+  return false
+}

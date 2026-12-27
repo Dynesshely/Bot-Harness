@@ -114,6 +114,9 @@ var timestampColumns = map[string]bool{
 	"identities.updated_at":        true,
 	"identity_names.first_seen_at": true,
 	"identity_names.last_seen_at":  true,
+	"admin_sessions.created_at":    true,
+	"admin_sessions.expires_at":    true,
+	"admin_sessions.last_used_at":  true,
 }
 
 // nullableTimestampColumns are the timestamp columns whose SQLite value may be

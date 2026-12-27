@@ -242,23 +242,25 @@
 
 ## 1. 认证
 
-会话凭证是 **HttpOnly cookie**，值是 `admin_token` 的 HMAC。因此在后台**改口令会让所有旧会话立刻失效**。
-口令为空时**不签发也不接受会话**：`deriveSession()` 返回空串、cookie 分支直接拒绝；
-空口令、纯空白口令与空 `Bearer` 一律 `401`（不存在「空等于空」的捷径）。
+会话采用**短效 access cookie + 长效 refresh cookie**：
+- `botharness_admin`：access cookie，由当前 `admin_token` 签名的 `session_id.到期Unix.HMAC`，默认 15 分钟；
+- `botharness_admin_refresh`：随机生成的 refresh token，只在服务端 `admin_sessions` 表存 SHA-256 哈希；默认 30 天，每次刷新轮换；
+- 服务端还记录 `admin_token_hash`，所以后台**改口令会让所有旧 access/refresh 会话立刻失效**；
+- 口令为空时不签发也不接受任何会话，空口令、纯空白口令与空 `Bearer` 一律 `401`。
 
 ### `POST /api/auth/login` （公开）
 
 请求：`{ "token": "<admin_token>" }`
 
-响应 `200`：`{ "ok": true, "data": { "authenticated": true } }`，并设置：
+响应 `200`：`{ "ok": true, "data": { "authenticated": true } }`，并设置两个 cookie：
 
 ```text
-Set-Cookie: botharness_admin=<hmac>; Path=/; HttpOnly; SameSite=Lax; MaxAge=604800
+Set-Cookie: botharness_admin=<session>; Path=/; HttpOnly; SameSite=Lax; MaxAge=900
+Set-Cookie: botharness_admin_refresh=<opaque>; Path=/; HttpOnly; SameSite=Lax; MaxAge=2592000
 ```
 
 `Secure` 在请求本身走 HTTPS，或反代声明 `X-Forwarded-Proto: https` 时设置。
 **这信任反代头**，所以只在反代（会覆盖该头）之后部署；直连时浏览器只能凭请求本身的 TLS 判断。
-`MaxAge` 为 7 天。
 
 失败：
 
@@ -268,9 +270,14 @@ Set-Cookie: botharness_admin=<hmac>; Path=/; HttpOnly; SameSite=Lax; MaxAge=6048
   内存实现，进程重启即清空；带 `Retry-After`。反代之后所有请求共享反代 IP，
   需要更细的限速时应在反代侧另做）
 
+### `POST /api/auth/refresh` （公开）
+
+用 refresh cookie 轮换会话：成功后同时下发新的 access/refresh cookie；
+旧 refresh 立即失效（重放返回 `401`），logout 或被改口令的会话同样拒绝。
+
 ### `POST /api/auth/logout` （公开）
 
-清除 cookie（`MaxAge=-1`），`200` + `{ "authenticated": false }`。无需已登录。
+撤销服务端会话并清除两个 cookie（`MaxAge=-1`），`200` + `{ "authenticated": false }`。无需已登录。
 
 ### `GET /api/auth/me` （公开）
 
@@ -280,7 +287,7 @@ Set-Cookie: botharness_admin=<hmac>; Path=/; HttpOnly; SameSite=Lax; MaxAge=6048
 { "authenticated": false, "username": "admin", "auth_mode": "none" }
 ```
 
-已登录时 `authenticated: true`、`auth_mode: "token"`。
+已登录时 `authenticated: true`、`auth_mode: "token"`；若 access 已过期但 refresh 仍有效，`/api/auth/me` 会静默轮换并下发新 cookie。
 
 > 除 cookie 外，也支持 `Authorization: Bearer <admin_token>`（curl / 脚本用）。
 

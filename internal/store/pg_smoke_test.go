@@ -35,9 +35,9 @@ func TestPostgresSmoke(t *testing.T) {
 		t.Fatalf("dialect = %q, want %q", got, DriverPostgres)
 	}
 
-	// 20 tables: the nineteen store tables plus schema_migrations.
+	// 21 tables: the twenty store tables plus schema_migrations.
 	wantTables := []string{
-		"commitments", "conversation_summaries", "conversations", "dedup", "expressions", "human_status", "identities", "identity_names", "join_decisions",
+		"admin_sessions", "commitments", "conversation_summaries", "conversations", "dedup", "expressions", "human_status", "identities", "identity_names", "join_decisions",
 		"join_topics", "media", "memories", "messages", "proactive_state", "records",
 		"scheduled_tasks", "schema_migrations", "settings", "stats", "tool_calls",
 	}

@@ -3,9 +3,12 @@ package admin
 
 import (
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -27,7 +30,14 @@ import (
 	"github.com/dynesshely/bot-harness/web"
 )
 
-const sessionCookie = "botharness_admin"
+const (
+	sessionCookie = "botharness_admin"
+	// refreshCookie is the long-lived, rotating HttpOnly token. The access
+	// cookie above is short-lived and signed with the current admin token.
+	refreshCookie     = "botharness_admin_refresh"
+	defaultAccessTTL  = 15 * time.Minute
+	defaultRefreshTTL = 30 * 24 * time.Hour
+)
 
 // Deps are the collaborators the admin API reads from and drives.
 type Deps struct {
@@ -58,6 +68,10 @@ type Server struct {
 	models *modelCache
 	// loginLimiter throttles wrong-token attempts per peer address.
 	loginLimiter *loginLimiter
+	// now / TTLs are injectable for deterministic auth tests.
+	now        func() time.Time
+	accessTTL  time.Duration
+	refreshTTL time.Duration
 }
 
 // New builds the admin server and its routing table.
@@ -71,6 +85,9 @@ func New(deps Deps) *Server {
 		mux:          http.NewServeMux(),
 		models:       newModelCache(5 * time.Minute),
 		loginLimiter: newLoginLimiter(),
+		now:          time.Now,
+		accessTTL:    defaultAccessTTL,
+		refreshTTL:   defaultRefreshTTL,
 	}
 	s.routes()
 	return s
@@ -83,6 +100,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/health", s.handleHealth)
 	s.mux.HandleFunc("POST /api/auth/login", s.handleLogin)
 	s.mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
+	s.mux.HandleFunc("POST /api/auth/refresh", s.handleRefresh)
 	s.mux.HandleFunc("GET /api/auth/me", s.handleMe)
 
 	// Authenticated endpoints.
@@ -162,18 +180,120 @@ func (s *Server) adminToken() string {
 	return strings.TrimSpace(s.deps.Settings.Effective().AdminToken)
 }
 
-// deriveSession returns the cookie value, or "" when no token is configured.
-//
-// An empty key would make the HMAC predictable (and forgeable), so an empty
-// result is treated as "no session" by authenticated.
-func (s *Server) deriveSession() string {
+func (s *Server) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+func (s *Server) accessTTLValue() time.Duration {
+	if s.accessTTL > 0 {
+		return s.accessTTL
+	}
+	return defaultAccessTTL
+}
+
+func (s *Server) refreshTTLValue() time.Duration {
+	if s.refreshTTL > 0 {
+		return s.refreshTTL
+	}
+	return defaultRefreshTTL
+}
+
+func (s *Server) adminTokenHash() string {
 	token := s.adminToken()
 	if token == "" {
 		return ""
 	}
+	return store.AdminTokenHash(token)
+}
+
+// randomURLToken returns a URL-safe opaque token; refresh tokens are random
+// 32-byte values, only their SHA-256 hash is persisted.
+func randomURLToken(n int) (string, error) {
+	buf := make([]byte, n)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(buf), nil
+}
+
+// signAccess signs an already-issued session id with the current admin token.
+// Rotating the admin token therefore invalidates every outstanding access cookie.
+func (s *Server) signAccess(sessionID string, expires time.Time) string {
+	token := s.adminToken()
+	if token == "" || strings.TrimSpace(sessionID) == "" {
+		return ""
+	}
 	mac := hmac.New(sha256.New, []byte(token))
-	mac.Write([]byte("bot-harness-admin-session-v1"))
-	return hex.EncodeToString(mac.Sum(nil))
+	mac.Write([]byte("bot-harness-admin-access-v2\n" + sessionID + "\n" + strconv.FormatInt(expires.Unix(), 10)))
+	return sessionID + "." + strconv.FormatInt(expires.Unix(), 10) + "." + hex.EncodeToString(mac.Sum(nil))
+}
+
+// parseAccess verifies the access cookie signature and expiry, returning the
+// session id. The signature commits to the current admin token.
+func (s *Server) parseAccess(value string) (string, bool) {
+	parts := strings.Split(strings.TrimSpace(value), ".")
+	if len(parts) != 3 || parts[0] == "" {
+		return "", false
+	}
+	token := s.adminToken()
+	if token == "" {
+		return "", false
+	}
+	expUnix, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil {
+		return "", false
+	}
+	if !s.clock().Before(time.Unix(expUnix, 0)) {
+		return "", false
+	}
+	mac := hmac.New(sha256.New, []byte(token))
+	mac.Write([]byte("bot-harness-admin-access-v2\n" + parts[0] + "\n" + parts[1]))
+	want := hex.EncodeToString(mac.Sum(nil))
+	if !hmac.Equal([]byte(parts[2]), []byte(want)) {
+		return "", false
+	}
+	return parts[0], true
+}
+
+func (s *Server) setAuthCookies(w http.ResponseWriter, r *http.Request, sessionID, refreshToken string) {
+	now := s.clock()
+	secure := requestIsHTTPS(r)
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    s.signAccess(sessionID, now.Add(s.accessTTLValue())),
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   secure,
+		MaxAge:   int(s.accessTTLValue().Seconds()),
+	})
+	http.SetCookie(w, &http.Cookie{
+		Name:     refreshCookie,
+		Value:    refreshToken,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   secure,
+		MaxAge:   int(s.refreshTTLValue().Seconds()),
+	})
+}
+
+func (s *Server) clearAuthCookies(w http.ResponseWriter, r *http.Request) {
+	secure := requestIsHTTPS(r)
+	for _, name := range []string{sessionCookie, refreshCookie} {
+		http.SetCookie(w, &http.Cookie{
+			Name:     name,
+			Value:    "",
+			Path:     "/",
+			HttpOnly: true,
+			SameSite: http.SameSiteLaxMode,
+			Secure:   secure,
+			MaxAge:   -1,
+		})
+	}
 }
 
 func (s *Server) authenticated(r *http.Request) bool {
@@ -183,14 +303,69 @@ func (s *Server) authenticated(r *http.Request) bool {
 		}
 	}
 	c, err := r.Cookie(sessionCookie)
+	if err != nil || c.Value == "" {
+		return false
+	}
+	sessionID, ok := s.parseAccess(c.Value)
+	if !ok || s.deps.Store == nil {
+		return false
+	}
+	session, err := s.deps.Store.AdminSessionByID(r.Context(), sessionID)
+	if err != nil || session == nil || session.Revoked {
+		return false
+	}
+	if session.AdminTokenHash == "" || !hmac.Equal([]byte(session.AdminTokenHash), []byte(s.adminTokenHash())) {
+		return false
+	}
+	if exp, err := time.Parse(time.RFC3339, session.ExpiresAt); err != nil || !s.clock().Before(exp) {
+		return false
+	}
+	return true
+}
+
+// refreshSession validates the refresh cookie and rotates it, issuing a new
+// short-lived access cookie. A rotated-away refresh token is immediately invalid.
+func (s *Server) refreshSession(w http.ResponseWriter, r *http.Request) (bool, error) {
+	if s.deps.Store == nil {
+		return false, nil
+	}
+	c, err := r.Cookie(refreshCookie)
+	if err != nil || strings.TrimSpace(c.Value) == "" {
+		return false, nil
+	}
+	oldHash := store.AdminTokenHash(c.Value)
+	session, err := s.deps.Store.AdminSessionByRefreshHash(r.Context(), oldHash)
 	if err != nil {
-		return false
+		if errors.Is(err, store.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
 	}
-	want := s.deriveSession()
-	if want == "" {
-		return false
+	if session.Revoked || session.AdminTokenHash == "" {
+		return false, nil
 	}
-	return hmac.Equal([]byte(c.Value), []byte(want))
+	if !hmac.Equal([]byte(session.AdminTokenHash), []byte(s.adminTokenHash())) {
+		return false, nil
+	}
+	exp, err := time.Parse(time.RFC3339, session.ExpiresAt)
+	if err != nil || !s.clock().Before(exp) {
+		return false, nil
+	}
+	newRefresh, err := randomURLToken(32)
+	if err != nil {
+		return false, err
+	}
+	now := s.clock()
+	rotated, err := s.deps.Store.RotateAdminSession(r.Context(), session.ID, oldHash,
+		store.AdminTokenHash(newRefresh), now.Add(s.refreshTTLValue()).Format(time.RFC3339), now.Format(time.RFC3339))
+	if err != nil {
+		return false, err
+	}
+	if !rotated {
+		return false, nil
+	}
+	s.setAuthCookies(w, r, session.ID, newRefresh)
+	return true, nil
 }
 
 // tokenEqual reports whether the provided credential is the configured token.
@@ -210,6 +385,10 @@ func (s *Server) tokenEqual(token string) bool {
 func (s *Server) protected(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.authenticated(r) {
+			if ok, _ := s.refreshSession(w, r); ok {
+				h(w, r)
+				return
+			}
 			writeError(w, http.StatusUnauthorized, "unauthorized", "登录状态已失效，请重新登录")
 			return
 		}
@@ -239,44 +418,77 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.loginLimiter.reset(ip)
-	// Derive the cookie from the token in force *now*: tokenEqual above only
-	// passed because a non-empty token is configured, so this is non-empty too.
-	// The guard protects future callers that change the login flow.
-	session := s.deriveSession()
-	if session == "" {
+	token := s.adminToken()
+	if token == "" {
 		s.deps.Logger.Warn("admin login refused: no admin token configured", "component", "admin", "remote", r.RemoteAddr)
 		writeError(w, http.StatusUnauthorized, "invalid_token", "后台口令尚未配置，无法登录")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookie,
-		Value:    session,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		// Trust X-Forwarded-Proto from the reverse proxy: the panel is usually
-		// served over HTTPS terminated in front of this process.
-		Secure: requestIsHTTPS(r),
-		MaxAge: int((7 * 24 * time.Hour).Seconds()),
-	})
+	sessionID, err := randomURLToken(16)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "session_error", "无法创建会话")
+		return
+	}
+	refreshToken, err := randomURLToken(32)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "session_error", "无法创建会话")
+		return
+	}
+	now := s.clock()
+	if err := s.deps.Store.CreateAdminSession(r.Context(), store.AdminSessionInput{
+		ID:             sessionID,
+		RefreshHash:    store.AdminTokenHash(refreshToken),
+		AdminTokenHash: store.AdminTokenHash(token),
+		CreatedAt:      now.Format(time.RFC3339),
+		ExpiresAt:      now.Add(s.refreshTTLValue()).Format(time.RFC3339),
+		LastUsedAt:     now.Format(time.RFC3339),
+	}); err != nil {
+		s.deps.Logger.Warn("admin login session create failed", "component", "admin", "error", err.Error())
+		writeError(w, http.StatusInternalServerError, "session_error", "无法创建会话")
+		return
+	}
+	s.setAuthCookies(w, r, sessionID, refreshToken)
+	writeOK(w, map[string]any{"authenticated": true})
+}
+
+func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
+	ok, err := s.refreshSession(w, r)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "session_error", "刷新会话失败")
+		return
+	}
+	if !ok {
+		s.clearAuthCookies(w, r)
+		writeError(w, http.StatusUnauthorized, "unauthorized", "登录状态已失效，请重新登录")
+		return
+	}
 	writeOK(w, map[string]any{"authenticated": true})
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookie,
-		Value:    "",
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		Secure:   requestIsHTTPS(r),
-		MaxAge:   -1,
-	})
+	if s.deps.Store != nil {
+		if c, err := r.Cookie(refreshCookie); err == nil && strings.TrimSpace(c.Value) != "" {
+			if session, err := s.deps.Store.AdminSessionByRefreshHash(r.Context(), store.AdminTokenHash(c.Value)); err == nil {
+				_ = s.deps.Store.RevokeAdminSession(r.Context(), session.ID, s.clock().Format(time.RFC3339))
+			}
+		}
+		if c, err := r.Cookie(sessionCookie); err == nil && strings.TrimSpace(c.Value) != "" {
+			if sid, ok := s.parseAccess(c.Value); ok {
+				_ = s.deps.Store.RevokeAdminSession(r.Context(), sid, s.clock().Format(time.RFC3339))
+			}
+		}
+	}
+	s.clearAuthCookies(w, r)
 	writeOK(w, map[string]any{"authenticated": false})
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	auth := s.authenticated(r)
+	if !auth {
+		if ok, _ := s.refreshSession(w, r); ok {
+			auth = true
+		}
+	}
 	mode := "none"
 	if auth {
 		mode = "token"
@@ -287,7 +499,6 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		"auth_mode":     mode,
 	})
 }
-
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	problems := []string{}
 	if missing := s.deps.Settings.Effective().MissingSecrets(); len(missing) > 0 {

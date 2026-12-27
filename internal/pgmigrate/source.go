@@ -79,6 +79,7 @@ var optionalTables = map[string]bool{
 	"join_topics":    true,
 	"identities":     true,
 	"identity_names": true,
+	"admin_sessions": true,
 }
 
 // discover reads sqlite_master, applies TableOrder and loads every column.

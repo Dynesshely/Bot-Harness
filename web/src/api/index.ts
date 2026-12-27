@@ -63,6 +63,9 @@ export const authApi = {
   logout(): Promise<unknown> {
     return request<unknown>('/auth/logout', { method: 'POST', skipAuthRedirect: true })
   },
+  refresh(): Promise<LoginResult> {
+    return request<LoginResult>('/auth/refresh', { method: 'POST', skipAuthRedirect: true })
+  },
   me(): Promise<MeResult> {
     return request<MeResult>('/auth/me', { skipAuthRedirect: true })
   },
