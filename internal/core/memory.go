@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dynesshely/bot-harness/internal/ai"
+	"github.com/dynesshely/bot-harness/internal/qq"
 
 	"github.com/dynesshely/bot-harness/internal/settings"
 	"github.com/dynesshely/bot-harness/internal/store"
@@ -60,7 +61,11 @@ func (d *Dispatcher) memoryBlock(ctx context.Context, in *Inbound, s settings.Se
 		scopeLabel := ""
 		switch m.Scope {
 		case store.MemoryGroup:
-			scopeLabel = "[群记忆] "
+			if m.SubjectOpenID != "" {
+				scopeLabel = "[群记忆·属于#" + qq.StableKey(m.SubjectOpenID) + "] "
+			} else {
+				scopeLabel = "[群记忆] "
+			}
 		case store.MemoryMember:
 			scopeLabel = "[个人记忆] "
 		case store.MemoryGlobal:
@@ -210,10 +215,10 @@ func (t *rememberTool) Run(ctx context.Context, raw json.RawMessage, env *tools.
 	switch args.Scope {
 	case "", "group", "member":
 		if args.Scope == "group" && !env.IsGroup {
-			return tools.Result{Text: "这是私聊，没有群记忆可写；已按个人记忆保存。"}, t.save(ctx, store.MemoryMember, "", memberOpenID, text)
+			return tools.Result{Text: "这是私聊，没有群记忆可写；已按个人记忆保存。"}, t.save(ctx, store.MemoryMember, "", memberOpenID, memberOpenID, text)
 		}
 		if args.Scope == "member" && env.IsGroup {
-			return tools.Result{Text: "群里不能写个人记忆（会泄露隐私），已按群记忆保存。"}, t.save(ctx, scope, groupOpenID, memberOpenID, text)
+			return tools.Result{Text: "群里不能写个人记忆（会泄露隐私），已按群记忆保存。"}, t.save(ctx, scope, groupOpenID, memberOpenID, env.MemberOpenID, text)
 		}
 		if args.Scope != "" {
 			scope = args.Scope
@@ -222,7 +227,7 @@ func (t *rememberTool) Run(ctx context.Context, raw json.RawMessage, env *tools.
 		if !env.IsAdmin {
 			return tools.Result{Text: "只有管理员才能写全局记忆，这条没有保存。"}, nil
 		}
-		return tools.Result{Text: "已记到全局记忆（所有会话可见）。"}, t.save(ctx, store.MemoryGlobal, "", "", text)
+		return tools.Result{Text: "已记到全局记忆（所有会话可见）。"}, t.save(ctx, store.MemoryGlobal, "", "", "", text)
 	default:
 		return tools.Result{}, fmt.Errorf("scope 只能是 group / member / global")
 	}
@@ -231,10 +236,16 @@ func (t *rememberTool) Run(ctx context.Context, raw json.RawMessage, env *tools.
 	if scope == store.MemoryMember {
 		where = "个人记忆"
 	}
-	return tools.Result{Text: "已记住（" + where + "）：" + text}, t.save(ctx, scope, groupOpenID, memberOpenID, text)
+	subject := ""
+	if scope == store.MemoryGroup {
+		subject = env.MemberOpenID
+	} else if scope == store.MemoryMember {
+		subject = memberOpenID
+	}
+	return tools.Result{Text: "已记住（" + where + "）：" + text}, t.save(ctx, scope, groupOpenID, memberOpenID, subject, text)
 }
 
-func (t *rememberTool) save(ctx context.Context, scope, groupOpenID, memberOpenID, text string) error {
+func (t *rememberTool) save(ctx context.Context, scope, groupOpenID, memberOpenID, subjectOpenID, text string) error {
 	if n, err := t.st.CountMemories(ctx, scope, groupOpenID, memberOpenID); err == nil &&
 		t.maxPerScope != nil && n >= t.maxPerScope() {
 		// Cap reached: drop the weakest fact so memory cannot grow without bound.
@@ -243,7 +254,7 @@ func (t *rememberTool) save(ctx context.Context, scope, groupOpenID, memberOpenI
 		}
 	}
 	_, err := t.st.AddMemory(ctx, store.MemoryInput{
-		Scope: scope, GroupOpenID: groupOpenID, MemberOpenID: memberOpenID,
+		Scope: scope, GroupOpenID: groupOpenID, MemberOpenID: memberOpenID, SubjectOpenID: subjectOpenID,
 		Kind: "fact", Text: text, Source: "tool",
 	})
 	return err
@@ -363,8 +374,14 @@ func (d *Dispatcher) extractMemories(conversationID string, in *Inbound, cfg set
 		}
 		facts := parseExtractedFacts(res.Text)
 		for _, f := range facts {
+			subject := ""
+			if scope == store.MemoryGroup {
+				subject = firstNonEmpty(in.MemberOpenID, in.UserOpenID)
+			} else if scope == store.MemoryMember {
+				subject = memberOpenID
+			}
 			if _, err := d.st.AddMemory(ctx, store.MemoryInput{
-				Scope: scope, GroupOpenID: groupOpenID, MemberOpenID: memberOpenID,
+				Scope: scope, GroupOpenID: groupOpenID, MemberOpenID: memberOpenID, SubjectOpenID: subject,
 				Kind: f.Kind, Text: f.Text, Source: "extract", Salience: 0.8,
 			}); err != nil {
 				d.log.Debug("failed to store extracted memory", "component", "memory", "error", err.Error())

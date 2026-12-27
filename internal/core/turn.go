@@ -196,8 +196,13 @@ func (d *Dispatcher) processMessage(ctx context.Context, in *Inbound, cfg settin
 		systemPrompt += "\n\n" + block
 	}
 	// 情绪状态排在人类状态之后：先描述"对方此刻怎样"，再描述"我此刻怎样"。
-	if block := d.affectBlock(ctx, conv.ID, s, cfg, time.Now()); block != "" {
-		systemPrompt = appendSystemBlock(systemPrompt, block)
+	// Shared-conversation affect is the room's mood, not this speaker's; never
+	// inject it as "the current chat partner". Per-member isolation comes with
+	// the actor-keyed affect store migration.
+	if conv.Scene != SceneGroupShared {
+		if block := d.affectBlock(ctx, conv.ID, s, cfg, time.Now()); block != "" {
+			systemPrompt = appendSystemBlock(systemPrompt, block)
+		}
 	}
 	// 话题背景只给「最近 15 分钟内分析过」的群，且明确标注仅作背景；
 	// 关闭 join gate 时连读库都不做，保证旧行为逐字节一致。
@@ -291,7 +296,10 @@ func (d *Dispatcher) processMessage(ctx context.Context, in *Inbound, cfg settin
 	draft := result.Text
 	// 润色阶段只看一行状态：完整注入块已经进了 stage 1 的系统提示词，
 	// 再给润色器一份长文案只会诱导它多写。
-	polishState := d.affectShortLine(ctx, conv.ID, s, cfg, time.Now())
+	polishState := ""
+	if conv.Scene != SceneGroupShared {
+		polishState = d.affectShortLine(ctx, conv.ID, s, cfg, time.Now())
+	}
 	polish := d.newPolish(aiCtx, s, cfg, stagePrompt, draft, polishState)
 	// 指标只数「真的发出去的 stage2 请求」与其中「失败回退」的次数：
 	// 跳过（开关关、草稿为空、低于 polish_min_chars）既不算请求也不算失败。
