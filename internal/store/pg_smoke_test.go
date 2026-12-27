@@ -35,9 +35,9 @@ func TestPostgresSmoke(t *testing.T) {
 		t.Fatalf("dialect = %q, want %q", got, DriverPostgres)
 	}
 
-	// 18 tables: the seventeen store tables plus schema_migrations.
+	// 20 tables: the nineteen store tables plus schema_migrations.
 	wantTables := []string{
-		"commitments", "conversation_summaries", "conversations", "dedup", "expressions", "human_status", "join_decisions",
+		"commitments", "conversation_summaries", "conversations", "dedup", "expressions", "human_status", "identities", "identity_names", "join_decisions",
 		"join_topics", "media", "memories", "messages", "proactive_state", "records",
 		"scheduled_tasks", "schema_migrations", "settings", "stats", "tool_calls",
 	}
@@ -70,8 +70,8 @@ ORDER BY table_name`, wantTables)
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&applied); err != nil {
 		t.Fatalf("count schema_migrations: %v", err)
 	}
-	if applied != len(baselineMigrations) {
-		t.Fatalf("schema_migrations = %d, want %d", applied, len(baselineMigrations))
+	if applied != len(migrationList(s)) {
+		t.Fatalf("schema_migrations = %d, want %d", applied, len(migrationList(s)))
 	}
 	if err := s.runMigrations(ctx); err != nil {
 		t.Fatalf("runMigrations on a baselined database: %v", err)

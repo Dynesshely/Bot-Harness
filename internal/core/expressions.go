@@ -262,6 +262,12 @@ func (d *Dispatcher) learnExpressions(ctx context.Context, conversationID string
 	if strings.TrimSpace(userText) == "" || strings.TrimSpace(reply) == "" {
 		return
 	}
+	// C2C has no group owner in the expression table; without explicit
+	// share_global, learning there would land in the empty-group pool and leak
+	// into every group chat.
+	if in.GroupOpenID == "" && !s.ExpressionShareGlobal {
+		return
+	}
 	every := s.ExpressionLearnEvery
 	if every < 1 {
 		every = 20
@@ -281,13 +287,14 @@ func (d *Dispatcher) learnExpressions(ctx context.Context, conversationID string
 		}
 		var b strings.Builder
 		for _, m := range history {
-			role := "群友"
 			if m.Role == "assistant" {
-				role = "你"
+				fmt.Fprintf(&b, "你：%s\n", truncateRunes(m.Content, 300))
+				continue
 			}
-			fmt.Fprintf(&b, "%s：%s\n", role, truncateRunes(m.Content, 300))
+			_, content := renderHistoryMessage(m)
+			fmt.Fprintf(&b, "%s\n", truncateRunes(content, 300))
 		}
-		fmt.Fprintf(&b, "群友：%s\n你：%s", truncateRunes(userText, 1200), truncateRunes(reply, 1200))
+		fmt.Fprintf(&b, "%s：%s\n你：%s", inboundSpeakerTag(in), truncateRunes(userText, 1200), truncateRunes(reply, 1200))
 		input := truncateRunes(b.String(), expressionContextRunes)
 
 		res, err := d.backgroundChat(runCtx, ai.ChatRequest{

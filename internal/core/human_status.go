@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/dynesshely/bot-harness/internal/ai"
+	"github.com/dynesshely/bot-harness/internal/qq"
 	"github.com/dynesshely/bot-harness/internal/render"
 	"github.com/dynesshely/bot-harness/internal/settings"
 	"github.com/dynesshely/bot-harness/internal/store"
@@ -820,19 +821,19 @@ func (d *Dispatcher) unexpiredHumanStatuses(ctx context.Context, conversationID 
 
 // humanStatusBlock renders the "current chat partner state" block for the reply
 // system prompt. It is advisory only; the model must not mention it.
-func (d *Dispatcher) humanStatusBlock(ctx context.Context, conversationID string) string {
+func (d *Dispatcher) humanStatusBlock(ctx context.Context, conversationID, actorOpenID string) string {
 	s := d.settings.Effective()
 	if !s.HumanStatusEnabled {
 		return ""
 	}
-	items := d.unexpiredHumanStatuses(ctx, conversationID, 10)
+	items := filterHumanStatusesForActor(d.unexpiredHumanStatuses(ctx, conversationID, 10), actorOpenID)
 	if len(items) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	b.WriteString("【当前聊天对象状态推测（可能不准，仅用于调整语气/时机）】")
 	for _, item := range items {
-		name := humanStatusDisplayName(item)
+		name := humanStatusTaggedName(item)
 		fmt.Fprintf(&b, "\n- %s：%s（置信度 %.2f）", name, item.Status, item.Confidence)
 	}
 	b.WriteString("\n这些只是推测，不要直接说出来，也不要拿它当事实质问对方。")
@@ -840,8 +841,8 @@ func (d *Dispatcher) humanStatusBlock(ctx context.Context, conversationID string
 }
 
 // humanStatusDecisionLines is the same data for the commitment decision prompt.
-func (d *Dispatcher) humanStatusDecisionLines(ctx context.Context, conversationID string) string {
-	items := d.unexpiredHumanStatuses(ctx, conversationID, 10)
+func (d *Dispatcher) humanStatusDecisionLines(ctx context.Context, conversationID, actorOpenID string) string {
+	items := filterHumanStatusesForActor(d.unexpiredHumanStatuses(ctx, conversationID, 10), actorOpenID)
 	if len(items) == 0 {
 		return "（无）"
 	}
@@ -852,7 +853,7 @@ func (d *Dispatcher) humanStatusDecisionLines(ctx context.Context, conversationI
 			updated = t.In(cstZone()).Format("01-02 15:04")
 		}
 		lines = append(lines, fmt.Sprintf("- %s：%s（置信度 %.2f，更新于 %s）",
-			humanStatusDisplayName(item), item.Status, item.Confidence, updated))
+			humanStatusTaggedName(item), item.Status, item.Confidence, updated))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -865,6 +866,32 @@ func humanStatusDisplayName(item store.HumanStatus) string {
 		return id
 	}
 	return "未知对象"
+}
+
+// humanStatusTaggedName is the prompt-facing variant: display name plus the
+// stable short id, matching the speaker tags used in the chat transcript.
+func humanStatusTaggedName(item store.HumanStatus) string {
+	name := strings.TrimSpace(item.DisplayName)
+	if name == "" {
+		name = "群成员"
+	}
+	return speakerName(name) + "#" + qq.StableKey(item.MemberOpenID)
+}
+
+// filterHumanStatusesForActor keeps only the current speaker's inferred state;
+// in a shared conversation the other members' states are not this person's.
+func filterHumanStatusesForActor(items []store.HumanStatus, actorOpenID string) []store.HumanStatus {
+	actorOpenID = strings.TrimSpace(actorOpenID)
+	if actorOpenID == "" {
+		return items
+	}
+	out := make([]store.HumanStatus, 0, len(items))
+	for _, item := range items {
+		if strings.TrimSpace(item.MemberOpenID) == actorOpenID {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 // parseHumanStatusCount parses the optional 人数 argument of /human-status.

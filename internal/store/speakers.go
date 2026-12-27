@@ -47,8 +47,9 @@ type SpeakerActivity struct {
 //     so the result does not depend on the connection's DateStyle. Do not switch
 //     this to a time.Time bind — SQLite stores text and would compare the
 //     literal's format instead of its instant.
-//   - speaker_openid <> ” skips assistant rows and observed bot rows: they
-//     carry no member openid, and a "speaker" without one cannot be analysed.
+//   - role = 'user' AND kind <> 'observed_bot' keeps the roster to human
+//     members: this bot's own rows are role=assistant (even though they carry
+//     its own speaker_openid), and other bots are KindObservedBot.
 //   - the ORDER BY sorts the alias last_at, so the two engines cannot disagree
 //     about which expression is being sorted; the openid tie-break keeps the
 //     LIMIT boundary deterministic when two members spoke in the same second.
@@ -78,9 +79,10 @@ SELECT speaker_openid,
        ), '') AS name
   FROM messages
  WHERE conversation_id = ? AND created_at >= ? AND speaker_openid <> ''
+   AND role = 'user' AND kind <> ?
  GROUP BY conversation_id, speaker_openid
  ORDER BY last_at DESC, speaker_openid
- LIMIT ?`, conversationID, since.Format(time.RFC3339), limit)
+ LIMIT ?`, conversationID, since.Format(time.RFC3339), KindObservedBot, limit)
 	if err != nil {
 		return nil, fmt.Errorf("store: recent speakers: %w", err)
 	}

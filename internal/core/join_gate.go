@@ -143,7 +143,7 @@ func joinGatePromptFor(name string) string {
 	if name == "" {
 		return joinGateSystemPrompt
 	}
-	return fmt.Sprintf("你的名字是「%s」。用户提到这个名字、或称呼「机器人」「bot」时，是在叫你。\\n\\n%s", name, joinGateSystemPrompt)
+	return fmt.Sprintf("你的名字是「%s」。用户提到这个名字、或称呼「机器人」「bot」时，是在叫你。\n\n%s", name, joinGateSystemPrompt)
 }
 
 // joinGateTopic / joinGateOutput mirror the JSON contract exactly.
@@ -518,6 +518,7 @@ func buildJoinGateContext(recent []store.GroupMessage, convID string, current *I
 		if speaker == "" {
 			speaker = "群成员"
 		}
+		speaker = stableSpeakerTag(speaker, m.SpeakerOpenID)
 		quoted := refIndex != "" && strings.TrimSpace(m.QuoteIndex) == refIndex
 		if m.Role == "assistant" {
 			// 只参考同一个会话里机器人自己最近的两句，避免跨成员拼接。
@@ -553,11 +554,11 @@ func buildJoinGateContext(recent []store.GroupMessage, convID string, current *I
 	}
 	// 当前消息永远是最后一行，id=0：模型判断的是「这条新消息」，不是历史。
 	if current != nil {
-		speaker := strings.TrimSpace(current.MemberName)
-		if speaker == "" {
-			speaker = "群成员"
-		}
+		speaker := inboundSpeakerTag(current)
 		content := truncateRunes(strings.TrimSpace(current.Content), joinGateMessageRunes)
+		if content == "" {
+			content = "[仅引用或附件消息]"
+		}
 		line := fmt.Sprintf("[#0] %s: %s", speaker, content)
 		if refIndex != "" {
 			if id, ok := userByQuote[refIndex]; ok {

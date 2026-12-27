@@ -110,6 +110,10 @@ var timestampColumns = map[string]bool{
 	"affect_history.at":            true,
 	"join_decisions.created_at":    true,
 	"join_topics.analyzed_at":      true,
+	"identities.created_at":        true,
+	"identities.updated_at":        true,
+	"identity_names.first_seen_at": true,
+	"identity_names.last_seen_at":  true,
 }
 
 // nullableTimestampColumns are the timestamp columns whose SQLite value may be

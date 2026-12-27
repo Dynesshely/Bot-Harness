@@ -52,6 +52,18 @@ func seedRecentSpeakersFixture(t *testing.T, s *Store) time.Time {
 	seedRecentSpeakerMessage(t, s, conv, "阿强", "U3", at(24*time.Hour))
 	seedRecentSpeakerMessage(t, s, conv, "", "", at(1*time.Hour))
 	seedRecentSpeakerMessage(t, s, "conv-other", "路人", "U9", at(1*time.Hour))
+	// The bot's own assistant rows carry a speaker_openid too, and other bots
+	// are KindObservedBot; neither may enter the human roster.
+	if _, err := s.execContext(context.Background(), `
+INSERT INTO messages (conversation_id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, addressed, created_at)
+VALUES (?, 'assistant', '我是 Kaku', 0, ?, 'Kaku', 'BOT-SELF', '', '', 0, ?)`, conv, KindDialogue, at(30*time.Minute)); err != nil {
+		t.Fatalf("seed assistant: %v", err)
+	}
+	if _, err := s.execContext(context.Background(), `
+INSERT INTO messages (conversation_id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, addressed, created_at)
+VALUES (?, 'user', '我是另一个机器人', 0, ?, 'OtherBot', 'BOT-OTHER', '', '', 0, ?)`, conv, KindObservedBot, at(20*time.Minute)); err != nil {
+		t.Fatalf("seed other bot: %v", err)
+	}
 	return since
 }
 

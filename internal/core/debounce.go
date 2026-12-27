@@ -62,9 +62,10 @@ type debounceBatch struct {
 	groupOpenID string
 	leader      *Inbound
 
-	mu    sync.Mutex
-	wait  time.Duration
-	reset chan struct{}
+	mu      sync.Mutex
+	wait    time.Duration
+	members []*Inbound
+	reset   chan struct{}
 	// done is closed when the debouncer shuts down, so a leader blocked in
 	// waitForBatch cannot outlive the process that owns it.
 	done chan struct{}
@@ -88,6 +89,30 @@ func (b *debounceBatch) currentWait() time.Duration {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.wait
+}
+
+func (b *debounceBatch) addMember(msg *Inbound) {
+	if b == nil || msg == nil {
+		return
+	}
+	b.mu.Lock()
+	b.members = append(b.members, msg)
+	b.mu.Unlock()
+}
+
+// laterMembers returns the folded messages after the leader in arrival order.
+func (b *debounceBatch) laterMembers() []*Inbound {
+	if b == nil {
+		return nil
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.members) <= 1 {
+		return nil
+	}
+	out := make([]*Inbound, len(b.members)-1)
+	copy(out, b.members[1:])
+	return out
 }
 
 // debouncer owns every group's pending batch plus the per-group activity ring.
@@ -121,6 +146,7 @@ func (b *debouncer) enqueue(groupOpenID string, msg *Inbound, wait time.Duration
 	}
 	if batch, ok := b.batches[groupOpenID]; ok {
 		batch.setWait(wait)
+		batch.addMember(msg)
 		select {
 		case batch.reset <- struct{}{}:
 		default:
@@ -132,6 +158,7 @@ func (b *debouncer) enqueue(groupOpenID string, msg *Inbound, wait time.Duration
 		groupOpenID: groupOpenID,
 		leader:      msg,
 		wait:        wait,
+		members:     []*Inbound{msg},
 		reset:       make(chan struct{}, 1),
 		done:        make(chan struct{}),
 	}

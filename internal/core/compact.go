@@ -157,14 +157,14 @@ func (d *Dispatcher) summarizeMessages(ctx context.Context, s settings.Settings,
 	b.WriteString(truncateRunes(previous, 4000))
 	b.WriteString("\n\n需要并入摘要的旧对话：\n")
 	for _, m := range msgs {
-		role := "群友"
 		if m.Role == "assistant" {
-			role = "你"
+			fmt.Fprintf(&b, "你：%s\n", truncateRunes(m.Content, 1200))
+			continue
 		}
-		if m.Speaker != "" && m.Role != "assistant" {
-			role = m.Speaker
-		}
-		fmt.Fprintf(&b, "%s：%s\n", role, truncateRunes(m.Content, 1200))
+		// Keep the same stable speaker tag the main model sees, so the summary
+		// never collapses two members into an anonymous "群友".
+		_, content := renderHistoryMessage(m)
+		fmt.Fprintf(&b, "%s\n", truncateRunes(content, 1200))
 	}
 	input := truncateRunes(b.String(), compactInputMaxChars)
 
@@ -183,7 +183,7 @@ func (d *Dispatcher) summarizeMessages(ctx context.Context, s settings.Settings,
 		Messages: []ai.Message{
 			{Role: ai.RoleSystem, Content: fmt.Sprintf(
 				"你是对话压缩器。把旧对话压缩成事实摘要，保留人物关系、偏好、承诺、未完成事项与时间线；"+
-					"不要编造，不要输出分析，只输出摘要正文，控制在 %d 字以内。", compactSummaryMaxTokens*2)},
+					"每条涉及人物的陈述必须保留说话人标签（如 名字#短id），不要合并不同人，不要编造，不要输出分析，只输出摘要正文，控制在 %d 字以内。", compactSummaryMaxTokens*2)},
 			{Role: ai.RoleUser, Content: input},
 		},
 		Temperature: 0, MaxTokens: compactSummaryMaxTokens, Stream: false,

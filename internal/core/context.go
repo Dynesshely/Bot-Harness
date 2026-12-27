@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/dynesshely/bot-harness/internal/ai"
+	"github.com/dynesshely/bot-harness/internal/qq"
 	"github.com/dynesshely/bot-harness/internal/settings"
 	"github.com/dynesshely/bot-harness/internal/store"
 )
@@ -35,6 +36,10 @@ type Inbound struct {
 	// QuotedText is the quoted message's text, if the platform supplied it in
 	// msg_elements. It is model input only; the stored user message stays clean.
 	QuotedText string
+	// Mentions carries the platform's @ targets. The raw <@OPENID> markup is
+	// stripped from Content, so this is what lets the model see who was
+	// addressed instead of silently losing the mention.
+	Mentions []qq.User
 	// AtBot reports that this message is addressed to the bot: either a
 	// GROUP_AT_MESSAGE_CREATE, or a full-group message that @s it.
 	AtBot bool
@@ -68,6 +73,11 @@ type Inbound struct {
 	// sees needs the current|quoted distinction, while the store keeps a flat
 	// attachment list.
 	MediaRefs []MediaRef
+	// Batch carries the later messages folded into this debounced turn, in
+	// arrival order. They were already observed into the timeline; processMessage
+	// removes those observed rows from history and renders them here so the
+	// model sees the real order (leader first, not last).
+	Batch []*Inbound
 }
 
 // Media sources for Inbound.MediaRefs.
@@ -215,26 +225,12 @@ func BuildChatMessages(systemPrompt string, history []store.Message, userText st
 
 	kept := make([]ai.Message, 0, len(history))
 	for i := len(history) - 1; i >= 0; i-- {
-		m := history[i]
-		content := m.Content
-		// 旁观消息（未 @ 机器人的群聊 / 其他机器人发言）带昵称前缀，
-		// 否则模型看到一串没有归属的 user 消息。
-		if m.Kind == store.KindObserved || m.Kind == store.KindObservedBot {
-			who := m.Speaker
-			if who == "" {
-				who = "群成员"
-			}
-			content = fmt.Sprintf("%s：%s", who, content)
-		}
+		role, content := renderHistoryMessage(history[i])
 		cost := EstimateTokens(content) + 4
 		if spent+cost > budget {
 			break
 		}
 		spent += cost
-		role := ai.RoleUser
-		if m.Role == "assistant" {
-			role = ai.RoleAssistant
-		}
 		kept = append(kept, ai.Message{Role: role, Content: content})
 	}
 	// kept is newest-first; restore chronological order.

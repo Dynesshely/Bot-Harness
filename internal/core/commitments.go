@@ -212,7 +212,7 @@ func (d *Dispatcher) decideCommitment(ctx context.Context, s settings.Settings, 
 	}
 	recent := d.recentCommitmentContext(ctx, c)
 	memories := d.commitmentDoNotDisturbMemories(ctx, c)
-	statuses := d.humanStatusDecisionLines(ctx, c.ConversationID)
+	statuses := d.humanStatusDecisionLines(ctx, c.ConversationID, c.CreatorOpenID)
 	created, _ := time.Parse(time.RFC3339, c.CreatedAt)
 	lastNudge := "从未"
 	if c.LastNudgeAt != "" {
@@ -304,11 +304,20 @@ func (d *Dispatcher) recentCommitmentContext(ctx context.Context, c store.Commit
 	}
 	lines := make([]string, 0, len(items))
 	for _, m := range items {
-		who := m.Speaker
-		if who == "" {
-			who = m.Role
+		if m.Role == "assistant" {
+			lines = append(lines, "你："+truncateForLog(m.Content, 160))
+			continue
 		}
-		lines = append(lines, fmt.Sprintf("%s：%s", who, truncateForLog(m.Content, 160)))
+		// In a shared conversation, other members' recent messages are not this
+		// commitment's context; keep only the creator's own lines.
+		if c.CreatorOpenID != "" && m.SpeakerOpenID != "" && m.SpeakerOpenID != c.CreatorOpenID {
+			continue
+		}
+		_, content := renderHistoryMessage(m)
+		lines = append(lines, truncateForLog(content, 160))
+	}
+	if len(lines) == 0 {
+		return "（无）"
 	}
 	return strings.Join(lines, "\n")
 }
@@ -329,6 +338,12 @@ func (d *Dispatcher) commitmentDoNotDisturbMemories(ctx context.Context, c store
 		"免打扰", "晚点", "早上", "半夜", "凌晨", "夜里", "上班", "开会", "上课", "通勤", "忙"}
 	matched := make([]string, 0, 8)
 	for _, m := range items {
+		if m.Scope == store.MemoryGroup && m.SubjectOpenID != "" && m.SubjectOpenID != c.CreatorOpenID {
+			continue
+		}
+		if m.Scope == store.MemoryMember && m.MemberOpenID != "" && m.MemberOpenID != c.CreatorOpenID {
+			continue
+		}
 		for _, kw := range keywords {
 			if strings.Contains(m.Text, kw) {
 				matched = append(matched, "- "+m.Text)

@@ -245,11 +245,12 @@ func (d *Dispatcher) reflect(ctx context.Context, s settings.Settings, groupOpen
 			continue
 		}
 		for _, m := range recent {
-			who := m.Speaker
-			if who == "" {
-				who = m.Role
+			if m.Role == "assistant" {
+				lines = append(lines, "你："+truncateForLog(m.Content, 120))
+				continue
 			}
-			lines = append(lines, fmt.Sprintf("%s：%s", who, truncateForLog(m.Content, 120)))
+			_, content := renderHistoryMessage(m)
+			lines = append(lines, truncateForLog(content, 120))
 		}
 	}
 	if len(lines) == 0 {

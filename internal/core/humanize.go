@@ -228,6 +228,12 @@ func (d *Dispatcher) promptFor(s settings.Settings, cfg settings.GroupConfig) st
 	if extra := humanizePrompt(level, s.Persona, time.Now(), d.groupBusy(level)); extra != "" {
 		prompt += "\n\n" + extra
 	}
+	// Persona is a configured character trait, not a humanize pacing switch:
+	// with humanize_level=off it must still reach the model instead of being
+	// silently dropped along with the style guards.
+	if p := strings.TrimSpace(s.Persona); p != "" && (level == HumanizeOff || level == "") {
+		prompt += "\n\n人设：" + p
+	}
 	if variant := d.styleVariantForTurn(s); variant != "" {
 		prompt += "\n\n本轮说话方式：" + variant
 	}

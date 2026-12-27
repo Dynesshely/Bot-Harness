@@ -458,6 +458,9 @@ func migrationList(s *Store) []migration {
 		{"0014_join_gate", s.migrationJoinGate, nil},
 		{"0015_expressions", s.migrationExpressions, nil},
 		{"0016_conversation_summaries", s.migrationConversationSummaries, nil},
+		{"0017_messages_identity_context", s.migrationMessagesIdentityContext, s.migrationMessagesIdentityContext},
+		{"0018_memory_subject", s.migrationMemorySubject, s.migrationMemorySubject},
+		{"0019_identities", s.migrationIdentities, s.migrationIdentities},
 	}
 }
 
@@ -1097,6 +1100,10 @@ type Message struct {
 	// it. Empty when the platform did not report one (older rows, or a send
 	// response without ext_info.ref_idx).
 	QuoteIndex  string       `json:"quote_index,omitempty"`
+	MsgID       string       `json:"msg_id,omitempty"`
+	RefMsgIdx   string       `json:"ref_msg_idx,omitempty"`
+	QuotedText  string       `json:"quoted_text,omitempty"`
+	Mentions    string       `json:"mentions,omitempty"`
 	Attachments []Attachment `json:"attachments,omitempty"`
 	CreatedAt   string       `json:"created_at"`
 }
@@ -1109,6 +1116,10 @@ type MessageInput struct {
 	Speaker        string
 	SpeakerOpenID  string
 	QuoteIndex     string
+	MsgID          string
+	RefMsgIdx      string
+	QuotedText     string
+	Mentions       string
 	Kind           string
 	Tokens         int
 	Attachments    []Attachment
@@ -1149,14 +1160,17 @@ func (s *Store) AppendMessageID(ctx context.Context, in MessageInput) (int64, er
 	// LastInsertId, and both engines accept INSERT ... RETURNING (SQLite 3.35+).
 	var id int64
 	err := s.queryRowContext(ctx, `
-INSERT INTO messages (conversation_id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, addressed, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO messages (conversation_id, role, content, tokens, kind, speaker, speaker_openid, quote_index, msg_id, ref_msg_idx, quoted_text, mentions, attachments, addressed, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id`,
 		in.ConversationID, in.Role, in.Content, in.Tokens, in.Kind, in.Speaker, in.SpeakerOpenID,
-		in.QuoteIndex, encoded, boolToInt(in.Addressed), nowRFC3339()).Scan(&id)
+		in.QuoteIndex, in.MsgID, in.RefMsgIdx, in.QuotedText, in.Mentions, encoded, boolToInt(in.Addressed), nowRFC3339()).Scan(&id)
 	if err != nil {
 		// Nothing inserted: report 0 together with the error, as before.
 		return 0, err
+	}
+	if strings.TrimSpace(in.SpeakerOpenID) != "" {
+		s.RecordIdentity(ctx, in.Speaker, in.SpeakerOpenID, in.Role == "assistant" || in.Kind == KindObservedBot)
 	}
 	return id, nil
 }
@@ -1185,16 +1199,16 @@ func (s *Store) RecentMessages(ctx context.Context, conversationID string, limit
 		limit = 40
 	}
 	query := `
-SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, created_at FROM (
-  SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, created_at FROM messages
+SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, msg_id, ref_msg_idx, quoted_text, mentions, attachments, created_at FROM (
+  SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, msg_id, ref_msg_idx, quoted_text, mentions, attachments, created_at FROM messages
   WHERE conversation_id = ? AND kind IN (?, ?) ORDER BY id DESC LIMIT ?
 ) ORDER BY id ASC`
 	// Manual messages are the bot's own words, so they are context, not ambience.
 	args := []any{conversationID, KindDialogue, KindManual, limit}
 	if includeUnaddressed {
 		query = `
-SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, created_at FROM (
-  SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, created_at FROM messages
+SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, msg_id, ref_msg_idx, quoted_text, mentions, attachments, created_at FROM (
+  SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, msg_id, ref_msg_idx, quoted_text, mentions, attachments, created_at FROM messages
   WHERE conversation_id = ? AND kind IN (?, ?, ?, ?) ORDER BY id DESC LIMIT ?
 ) ORDER BY id ASC`
 		args = []any{conversationID, KindDialogue, KindManual, KindObserved, KindObservedBot, limit}
@@ -1212,7 +1226,7 @@ func (s *Store) Messages(ctx context.Context, conversationID string, limit int, 
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	q := `SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, created_at FROM messages WHERE conversation_id = ?`
+	q := `SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, msg_id, ref_msg_idx, quoted_text, mentions, attachments, created_at FROM messages WHERE conversation_id = ?`
 	args := []any{conversationID}
 	if beforeID > 0 {
 		q += ` AND id < ?`
@@ -2191,28 +2205,30 @@ const (
 // MemoryInput is one fact to store. Re-storing the same text in the same scope
 // bumps its salience instead of duplicating the row.
 type MemoryInput struct {
-	Scope        string  `json:"scope"`
-	GroupOpenID  string  `json:"group_openid"`
-	MemberOpenID string  `json:"member_openid"`
-	Kind         string  `json:"kind"`
-	Text         string  `json:"text"`
-	Source       string  `json:"source"`
-	Salience     float64 `json:"salience"`
+	Scope         string  `json:"scope"`
+	GroupOpenID   string  `json:"group_openid"`
+	MemberOpenID  string  `json:"member_openid"`
+	SubjectOpenID string  `json:"subject_openid,omitempty"`
+	Kind          string  `json:"kind"`
+	Text          string  `json:"text"`
+	Source        string  `json:"source"`
+	Salience      float64 `json:"salience"`
 }
 
 // Memory is a stored fact.
 type Memory struct {
-	ID           int64   `json:"id"`
-	Scope        string  `json:"scope"`
-	GroupOpenID  string  `json:"group_openid"`
-	MemberOpenID string  `json:"member_openid"`
-	Kind         string  `json:"kind"`
-	Text         string  `json:"text"`
-	Source       string  `json:"source"`
-	Salience     float64 `json:"salience"`
-	Hits         int     `json:"hits"`
-	LastUsedAt   string  `json:"last_used_at"`
-	CreatedAt    string  `json:"created_at"`
+	ID            int64   `json:"id"`
+	Scope         string  `json:"scope"`
+	GroupOpenID   string  `json:"group_openid"`
+	MemberOpenID  string  `json:"member_openid"`
+	SubjectOpenID string  `json:"subject_openid,omitempty"`
+	Kind          string  `json:"kind"`
+	Text          string  `json:"text"`
+	Source        string  `json:"source"`
+	Salience      float64 `json:"salience"`
+	Hits          int     `json:"hits"`
+	LastUsedAt    string  `json:"last_used_at"`
+	CreatedAt     string  `json:"created_at"`
 }
 
 // AddMemory stores a fact, returning the row id. Repeats raise salience so a
@@ -2226,12 +2242,13 @@ func (s *Store) AddMemory(ctx context.Context, in MemoryInput) (int64, error) {
 	// conflicting (DO UPDATE) case on both engines, so the read-back can go.
 	var id int64
 	err := s.queryRowContext(ctx, `
-INSERT INTO memories (scope, group_openid, member_openid, kind, text, source, salience, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO memories (scope, group_openid, member_openid, subject_openid, kind, text, source, salience, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (scope, group_openid, member_openid, text)
-DO UPDATE SET salience = memories.salience + 0.5, kind = excluded.kind, source = excluded.source
+DO UPDATE SET salience = memories.salience + 0.5, kind = excluded.kind, source = excluded.source,
+              subject_openid = CASE WHEN excluded.subject_openid <> '' THEN excluded.subject_openid ELSE memories.subject_openid END
 RETURNING id`,
-		in.Scope, in.GroupOpenID, in.MemberOpenID, in.Kind, in.Text, in.Source, in.Salience, now).Scan(&id)
+		in.Scope, in.GroupOpenID, in.MemberOpenID, in.SubjectOpenID, in.Kind, in.Text, in.Source, in.Salience, now).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -2244,13 +2261,20 @@ func (s *Store) VisibleMemories(ctx context.Context, scope, groupOpenID, memberO
 	if limit <= 0 || limit > 500 {
 		limit = 60
 	}
-	sqlText := `SELECT id, scope, group_openid, member_openid, kind, text, source, salience, hits,
+	conditions := []string{"scope = 'global'"}
+	args := []any{}
+	if strings.TrimSpace(groupOpenID) != "" {
+		conditions = append(conditions, "(scope = 'group' AND group_openid = ?)")
+		args = append(args, groupOpenID)
+	}
+	if strings.TrimSpace(memberOpenID) != "" {
+		conditions = append(conditions, "(scope = 'member' AND member_openid = ?)")
+		args = append(args, memberOpenID)
+	}
+	sqlText := `SELECT id, scope, group_openid, member_openid, subject_openid, kind, text, source, salience, hits,
 	                  last_used_at, created_at
 	           FROM memories
-	           WHERE ((scope = 'global')
-	                  OR (scope = 'group' AND group_openid = ?)
-	                  OR (scope = 'member' AND member_openid = ?))`
-	args := []any{groupOpenID, memberOpenID}
+	           WHERE (` + strings.Join(conditions, " OR ") + `)`
 	if strings.TrimSpace(query) != "" {
 		sqlText += ` AND text LIKE '%' || ? || '%'`
 		args = append(args, query)
@@ -2268,7 +2292,7 @@ func (s *Store) VisibleMemories(ctx context.Context, scope, groupOpenID, memberO
 	for rows.Next() {
 		var m Memory
 		var lastUsed nullableTimeText
-		if err := rows.Scan(&m.ID, &m.Scope, &m.GroupOpenID, &m.MemberOpenID, &m.Kind, &m.Text,
+		if err := rows.Scan(&m.ID, &m.Scope, &m.GroupOpenID, &m.MemberOpenID, &m.SubjectOpenID, &m.Kind, &m.Text,
 			&m.Source, &m.Salience, &m.Hits, &lastUsed, &m.CreatedAt); err != nil {
 			return nil, err
 		}
@@ -2283,7 +2307,7 @@ func (s *Store) ListMemories(ctx context.Context, scope, groupOpenID, memberOpen
 	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
-	query := `SELECT id, scope, group_openid, member_openid, kind, text, source, salience, hits,
+	query := `SELECT id, scope, group_openid, member_openid, subject_openid, kind, text, source, salience, hits,
 	                 last_used_at, created_at
 	          FROM memories WHERE 1=1`
 	args := []any{}
@@ -2312,7 +2336,7 @@ func (s *Store) ListMemories(ctx context.Context, scope, groupOpenID, memberOpen
 	for rows.Next() {
 		var m Memory
 		var lastUsed nullableTimeText
-		if err := rows.Scan(&m.ID, &m.Scope, &m.GroupOpenID, &m.MemberOpenID, &m.Kind, &m.Text,
+		if err := rows.Scan(&m.ID, &m.Scope, &m.GroupOpenID, &m.MemberOpenID, &m.SubjectOpenID, &m.Kind, &m.Text,
 			&m.Source, &m.Salience, &m.Hits, &lastUsed, &m.CreatedAt); err != nil {
 			return nil, err
 		}
@@ -2545,7 +2569,7 @@ func scanMessages(rows *sql.Rows) ([]Message, error) {
 			m        Message
 			rawAttrs string
 		)
-		if err := rows.Scan(&m.ID, &m.Role, &m.Content, &m.Tokens, &m.Kind, &m.Speaker, &m.SpeakerOpenID, &m.QuoteIndex, &rawAttrs, &m.CreatedAt); err != nil {
+		if err := rows.Scan(&m.ID, &m.Role, &m.Content, &m.Tokens, &m.Kind, &m.Speaker, &m.SpeakerOpenID, &m.QuoteIndex, &m.MsgID, &m.RefMsgIdx, &m.QuotedText, &m.Mentions, &rawAttrs, &m.CreatedAt); err != nil {
 			return nil, err
 		}
 		if rawAttrs != "" {
@@ -2566,7 +2590,7 @@ func boolToInt(b bool) int {
 // GetMessage loads one message row by id.
 func (s *Store) GetMessage(ctx context.Context, id int64) (*Message, error) {
 	rows, err := s.queryContext(ctx, `
-SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, created_at
+SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, msg_id, ref_msg_idx, quoted_text, mentions, attachments, created_at
 FROM messages WHERE id = ?`, id)
 	if err != nil {
 		return nil, err

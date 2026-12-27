@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dynesshely/bot-harness/internal/ai"
+	"github.com/dynesshely/bot-harness/internal/qq"
 
 	"github.com/dynesshely/bot-harness/internal/settings"
 	"github.com/dynesshely/bot-harness/internal/store"
@@ -57,7 +58,20 @@ func (d *Dispatcher) memoryBlock(ctx context.Context, in *Inbound, s settings.Se
 	var b strings.Builder
 	b.WriteString("【你记得的事（来自过去的对话，按需使用，不确定就别当成事实说）】")
 	for _, m := range hits {
-		fmt.Fprintf(&b, "\n- %s", m.Text)
+		scopeLabel := ""
+		switch m.Scope {
+		case store.MemoryGroup:
+			if m.SubjectOpenID != "" {
+				scopeLabel = "[群记忆·属于#" + qq.StableKey(m.SubjectOpenID) + "] "
+			} else {
+				scopeLabel = "[群记忆] "
+			}
+		case store.MemoryMember:
+			scopeLabel = "[个人记忆] "
+		case store.MemoryGlobal:
+			scopeLabel = "[全局记忆] "
+		}
+		fmt.Fprintf(&b, "\n- %s%s", scopeLabel, m.Text)
 		ids = append(ids, m.ID)
 	}
 	if err := d.st.TouchMemories(ctx, ids); err != nil {
@@ -201,10 +215,10 @@ func (t *rememberTool) Run(ctx context.Context, raw json.RawMessage, env *tools.
 	switch args.Scope {
 	case "", "group", "member":
 		if args.Scope == "group" && !env.IsGroup {
-			return tools.Result{Text: "这是私聊，没有群记忆可写；已按个人记忆保存。"}, t.save(ctx, store.MemoryGroup, groupOpenID, memberOpenID, text)
+			return tools.Result{Text: "这是私聊，没有群记忆可写；已按个人记忆保存。"}, t.save(ctx, store.MemoryMember, "", memberOpenID, memberOpenID, text)
 		}
 		if args.Scope == "member" && env.IsGroup {
-			return tools.Result{Text: "群里不能写个人记忆（会泄露隐私），已按群记忆保存。"}, t.save(ctx, scope, groupOpenID, memberOpenID, text)
+			return tools.Result{Text: "群里不能写个人记忆（会泄露隐私），已按群记忆保存。"}, t.save(ctx, scope, groupOpenID, memberOpenID, env.MemberOpenID, text)
 		}
 		if args.Scope != "" {
 			scope = args.Scope
@@ -213,7 +227,7 @@ func (t *rememberTool) Run(ctx context.Context, raw json.RawMessage, env *tools.
 		if !env.IsAdmin {
 			return tools.Result{Text: "只有管理员才能写全局记忆，这条没有保存。"}, nil
 		}
-		return tools.Result{Text: "已记到全局记忆（所有会话可见）。"}, t.save(ctx, store.MemoryGlobal, "", "", text)
+		return tools.Result{Text: "已记到全局记忆（所有会话可见）。"}, t.save(ctx, store.MemoryGlobal, "", "", "", text)
 	default:
 		return tools.Result{}, fmt.Errorf("scope 只能是 group / member / global")
 	}
@@ -222,10 +236,16 @@ func (t *rememberTool) Run(ctx context.Context, raw json.RawMessage, env *tools.
 	if scope == store.MemoryMember {
 		where = "个人记忆"
 	}
-	return tools.Result{Text: "已记住（" + where + "）：" + text}, t.save(ctx, scope, groupOpenID, memberOpenID, text)
+	subject := ""
+	if scope == store.MemoryGroup {
+		subject = env.MemberOpenID
+	} else if scope == store.MemoryMember {
+		subject = memberOpenID
+	}
+	return tools.Result{Text: "已记住（" + where + "）：" + text}, t.save(ctx, scope, groupOpenID, memberOpenID, subject, text)
 }
 
-func (t *rememberTool) save(ctx context.Context, scope, groupOpenID, memberOpenID, text string) error {
+func (t *rememberTool) save(ctx context.Context, scope, groupOpenID, memberOpenID, subjectOpenID, text string) error {
 	if n, err := t.st.CountMemories(ctx, scope, groupOpenID, memberOpenID); err == nil &&
 		t.maxPerScope != nil && n >= t.maxPerScope() {
 		// Cap reached: drop the weakest fact so memory cannot grow without bound.
@@ -234,7 +254,7 @@ func (t *rememberTool) save(ctx context.Context, scope, groupOpenID, memberOpenI
 		}
 	}
 	_, err := t.st.AddMemory(ctx, store.MemoryInput{
-		Scope: scope, GroupOpenID: groupOpenID, MemberOpenID: memberOpenID,
+		Scope: scope, GroupOpenID: groupOpenID, MemberOpenID: memberOpenID, SubjectOpenID: subjectOpenID,
 		Kind: "fact", Text: text, Source: "tool",
 	})
 	return err
@@ -296,9 +316,11 @@ const extractPrompt = `从下面这一轮对话里，提取值得长期记住的
 要求：
 - 只提取 0~2 条；没有就输出 []
 - 每条是一句独立、可脱离上下文理解的陈述
+- 必须写明事实属于谁（用对话中给出的说话人标签，如「小明#1a2b3c4d」），不要把当前发言人的偏好写成其他群友的
 - 不要提取寒暄、情绪、一次性的问题，也不要复述整段对话
 只输出 JSON 数组，形如 [{"text":"小明养了一只叫豆豆的猫","kind":"fact"}]
 对话：
+当前发言人：%s
 用户：%s
 助手：%s`
 
@@ -341,7 +363,7 @@ func (d *Dispatcher) extractMemories(conversationID string, in *Inbound, cfg set
 
 		res, err := d.backgroundChat(ctx, ai.ChatRequest{
 			Model:       s.Model,
-			Messages:    []ai.Message{{Role: ai.RoleUser, Content: fmt.Sprintf(extractPrompt, userText, reply)}},
+			Messages:    []ai.Message{{Role: ai.RoleUser, Content: fmt.Sprintf(extractPrompt, inboundSpeakerTag(in), userText, reply)}},
 			Temperature: 0,
 			MaxTokens:   400,
 			Stream:      false,
@@ -352,8 +374,14 @@ func (d *Dispatcher) extractMemories(conversationID string, in *Inbound, cfg set
 		}
 		facts := parseExtractedFacts(res.Text)
 		for _, f := range facts {
+			subject := ""
+			if scope == store.MemoryGroup {
+				subject = firstNonEmpty(in.MemberOpenID, in.UserOpenID)
+			} else if scope == store.MemoryMember {
+				subject = memberOpenID
+			}
 			if _, err := d.st.AddMemory(ctx, store.MemoryInput{
-				Scope: scope, GroupOpenID: groupOpenID, MemberOpenID: memberOpenID,
+				Scope: scope, GroupOpenID: groupOpenID, MemberOpenID: memberOpenID, SubjectOpenID: subject,
 				Kind: f.Kind, Text: f.Text, Source: "extract", Salience: 0.8,
 			}); err != nil {
 				d.log.Debug("failed to store extracted memory", "component", "memory", "error", err.Error())

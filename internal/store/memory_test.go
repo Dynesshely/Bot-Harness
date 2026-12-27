@@ -31,6 +31,11 @@ func TestMemoriesAreScopedAndNeverCrossGroups(t *testing.T) {
 	if _, err := s.AddMemory(ctx, MemoryInput{Scope: MemoryGlobal, Text: "全局：这个机器人叫小助手"}); err != nil {
 		t.Fatalf("add: %v", err)
 	}
+	// An empty group_openid row is the old C2C bug shape; it must never match
+	// every private chat or every group.
+	if _, err := s.AddMemory(ctx, MemoryInput{Scope: MemoryGroup, GroupOpenID: "", Text: "孤儿群记忆"}); err != nil {
+		t.Fatalf("add orphan: %v", err)
+	}
 
 	for _, tc := range []struct {
 		name  string
@@ -120,5 +125,24 @@ func TestWeakestMemoryIsEvicted(t *testing.T) {
 	got, _ := s.VisibleMemories(ctx, MemoryGroup, "G1", "", "", 10)
 	if len(got) != 1 || got[0].Text != "重要的事" {
 		t.Fatalf("应淘汰最弱的一条：%#v", got)
+	}
+}
+func TestMemorySubjectPersistsAndSurvivesUpsert(t *testing.T) {
+	s := newMemoryStore(t)
+	ctx := context.Background()
+	if _, err := s.AddMemory(ctx, MemoryInput{Scope: MemoryGroup, GroupOpenID: "G1", SubjectOpenID: "U1", Text: "小明喜欢林俊杰"}); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	got, err := s.VisibleMemories(ctx, MemoryGroup, "G1", "", "", 10)
+	if err != nil || len(got) != 1 || got[0].SubjectOpenID != "U1" {
+		t.Fatalf("subject not stored: %#v err=%v", got, err)
+	}
+	// A repeat without a subject keeps the existing attribution.
+	if _, err := s.AddMemory(ctx, MemoryInput{Scope: MemoryGroup, GroupOpenID: "G1", Text: "小明喜欢林俊杰"}); err != nil {
+		t.Fatalf("repeat: %v", err)
+	}
+	got, _ = s.VisibleMemories(ctx, MemoryGroup, "G1", "", "", 10)
+	if len(got) != 1 || got[0].SubjectOpenID != "U1" {
+		t.Fatalf("subject lost on upsert: %#v", got)
 	}
 }

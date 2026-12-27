@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dynesshely/bot-harness/internal/qq"
 	"github.com/dynesshely/bot-harness/internal/settings"
 	"github.com/dynesshely/bot-harness/internal/store"
 )
@@ -73,9 +74,9 @@ func TestBuildChatMessagesTrimsToBudget(t *testing.T) {
 
 func TestBuildChatMessagesKeepsChronologicalOrder(t *testing.T) {
 	history := []store.Message{
-		{Role: "user", Content: "U1"},
+		{Role: "user", Content: "U1", Speaker: "甲", SpeakerOpenID: "O1", Kind: store.KindDialogue},
 		{Role: "assistant", Content: "A1"},
-		{Role: "user", Content: "U2"},
+		{Role: "user", Content: "U2", Speaker: "乙", SpeakerOpenID: "O2", Kind: store.KindObserved},
 		{Role: "assistant", Content: "A2"},
 	}
 	msgs := BuildChatMessages("sys", history, "U3", 10000)
@@ -83,7 +84,7 @@ func TestBuildChatMessagesKeepsChronologicalOrder(t *testing.T) {
 	for _, m := range msgs {
 		got = append(got, m.Content)
 	}
-	want := "sys,U1,A1,U2,A2,U3"
+	want := "sys,甲#" + qq.StableKey("O1") + ": U1,A1,乙#" + qq.StableKey("O2") + ": U2,A2,U3"
 	if strings.Join(got, ",") != want {
 		t.Fatalf("order = %v, want %s", got, want)
 	}

@@ -73,8 +73,8 @@ func (s *Store) MessagesAfter(ctx context.Context, conversationID string, afterI
 		kindClause = "kind IN (?, ?, ?, ?)"
 		kinds = []any{conversationID, afterID, KindDialogue, KindManual, KindObserved, KindObservedBot}
 	}
-	query := `SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, created_at FROM (
-  SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, attachments, created_at
+	query := `SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, msg_id, ref_msg_idx, quoted_text, mentions, attachments, created_at FROM (
+  SELECT id, role, content, tokens, kind, speaker, speaker_openid, quote_index, msg_id, ref_msg_idx, quoted_text, mentions, attachments, created_at
   FROM messages WHERE conversation_id = ? AND id > ? AND ` + kindClause + ` ORDER BY id DESC LIMIT ?
 ) ORDER BY id ASC`
 	kinds = append(kinds, limit)

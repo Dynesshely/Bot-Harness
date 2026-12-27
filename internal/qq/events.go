@@ -169,15 +169,19 @@ func (e *MessageEvent) Text() string {
 	if t := StripMentionMarkup(e.Content); t != "" {
 		return t
 	}
-	// Quoted or merged messages carry their payload in msg_elements.
-	var parts []string
-	for _, el := range e.MsgElements {
-		if s := strings.TrimSpace(el.Content); s != "" {
-			parts = append(parts, s)
+	// A pure quote carries the quoted payload in msg_elements; it belongs to
+	// QuotedText(), never to the sender's own content. Merged/forwarded
+	// messages (no ref_msg_idx) still use the elements as their own text.
+	if strings.TrimSpace(e.MessageScene.Get("ref_msg_idx")) == "" {
+		var parts []string
+		for _, el := range e.MsgElements {
+			if s := strings.TrimSpace(el.Content); s != "" {
+				parts = append(parts, s)
+			}
 		}
-	}
-	if len(parts) > 0 {
-		return StripMentionMarkup(strings.Join(parts, "\n"))
+		if len(parts) > 0 {
+			return StripMentionMarkup(strings.Join(parts, "\n"))
+		}
 	}
 	if e.ARKData != nil && strings.TrimSpace(e.ARKData.Prompt) != "" {
 		return strings.TrimSpace(e.ARKData.Prompt)
@@ -193,7 +197,12 @@ func (e *MessageEvent) Text() string {
 // that case Text() already falls back to the quote, and prepending it again
 // would duplicate the same text in the prompt.
 func (e *MessageEvent) QuotedText() string {
-	if e == nil || strings.TrimSpace(e.Content) == "" || len(e.MsgElements) == 0 {
+	if e == nil || len(e.MsgElements) == 0 {
+		return ""
+	}
+	// Empty top-level content without ref_msg_idx is a merged/forwarded
+	// message, not a quote: Text() already renders its elements as content.
+	if strings.TrimSpace(e.Content) == "" && strings.TrimSpace(e.MessageScene.Get("ref_msg_idx")) == "" {
 		return ""
 	}
 	var parts []string
@@ -202,9 +211,9 @@ func (e *MessageEvent) QuotedText() string {
 		for _, el := range elements {
 			content := strings.TrimSpace(el.Content)
 			if content != "" {
-				who := el.Author.DisplayName()
+				who := strings.TrimSpace(el.Author.SpeakerTag())
 				if who == "" {
-					who = "某人"
+					who = "某人#legacy"
 				}
 				parts = append(parts, who+"："+content)
 			}

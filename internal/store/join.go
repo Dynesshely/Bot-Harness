@@ -33,6 +33,7 @@ type GroupMessage struct {
 	ConversationID string `json:"conversation_id"`
 	Role           string `json:"role"`
 	Speaker        string `json:"speaker"`
+	SpeakerOpenID  string `json:"speaker_openid,omitempty"`
 	Content        string `json:"content"`
 	QuoteIndex     string `json:"quote_index,omitempty"`
 	CreatedAt      string `json:"created_at"`
@@ -90,7 +91,7 @@ func (s *Store) RecentGroupMessages(ctx context.Context, groupOpenID string, lim
 	}
 	limit = clampJoinLimit(limit, 20, 200)
 	rows, err := s.queryContext(ctx, `
-SELECT m.id, m.conversation_id, m.role, m.speaker, m.content, m.quote_index, m.created_at
+SELECT m.id, m.conversation_id, m.role, m.speaker, m.speaker_openid, m.content, m.quote_index, m.created_at
   FROM messages m
   JOIN conversations c ON c.id = m.conversation_id
  WHERE c.group_openid = ?
@@ -107,7 +108,7 @@ SELECT m.id, m.conversation_id, m.role, m.speaker, m.content, m.quote_index, m.c
 			m       GroupMessage
 			created nullableTimeText
 		)
-		if err := rows.Scan(&m.ID, &m.ConversationID, &m.Role, &m.Speaker, &m.Content, &m.QuoteIndex, &created); err != nil {
+		if err := rows.Scan(&m.ID, &m.ConversationID, &m.Role, &m.Speaker, &m.SpeakerOpenID, &m.Content, &m.QuoteIndex, &created); err != nil {
 			return nil, err
 		}
 		m.CreatedAt = created.Value
