@@ -3,6 +3,8 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -17,8 +19,12 @@ type VisionConfig struct {
 	Enabled bool
 	// Model is the dedicated vision model (human_status_vision_model).
 	Model string
-	// FallbackModel is used when Model is empty (the main model).
+	// FallbackModel is used when Model is empty or when the primary vision
+	// model fails (the main model).
 	FallbackModel string
+	// Log receives the real provider error when a vision call fails; the tool
+	// still returns a short text to the model so one bad image cannot break a reply.
+	Log *slog.Logger
 }
 
 // ImageLoader loads one cached attachment. *media.Bundle implements it.
@@ -39,7 +45,12 @@ const (
 	// viewImageQuestionChars caps the optional question so a quoted user
 	// message cannot turn into an unbounded vision prompt.
 	viewImageQuestionChars = 200
-	viewImageDefaultPrompt = "请客观描述这张图片：画面主体、场景、可见文字与关键细节。不要推断年龄、性别、健康等敏感属性。"
+	viewImageDefaultPrompt = "请客观、简洁地描述这张图片：先给出画面主体与结论，再列关键细节和可见文字，控制在 400 字以内。不要推断年龄、性别、健康等敏感属性。"
+	// viewImageMaxTokens must cover reasoning + the final description. The vision
+	// model is a reasoning model; 500 tokens can be spent entirely on reasoning,
+	// leaving content empty (finish_reason=length).
+	viewImageMaxTokens      = 4096
+	viewImageRetryMaxTokens = 8192
 )
 
 // NewViewImage returns the view_image tool. It never returns a Go error for a
@@ -103,8 +114,9 @@ func (t *viewImageTool) Run(ctx context.Context, raw json.RawMessage, _ *Env) (R
 		return Result{Text: "图片不可用：该附件不是图片。"}, nil
 	}
 	model := strings.TrimSpace(cfg.Model)
+	fallback := strings.TrimSpace(cfg.FallbackModel)
 	if model == "" {
-		model = strings.TrimSpace(cfg.FallbackModel)
+		model = fallback
 	}
 	if model == "" {
 		return Result{Text: "图片不可用：未配置视觉模型。"}, nil
@@ -113,28 +125,73 @@ func (t *viewImageTool) Run(ctx context.Context, raw json.RawMessage, _ *Env) (R
 	if question == "" {
 		question = viewImageDefaultPrompt
 	}
-	res, err := t.provider.Chat(ctx, ai.ChatRequest{
-		Model: model,
-		Messages: []ai.Message{{
-			Role: ai.RoleUser,
-			Parts: []ai.ContentPart{
-				ai.TextPart(question),
-				ai.ImagePart(ai.DataURI(contentType, data)),
-			},
-		}},
-		Temperature: 0.2,
-		MaxTokens:   500,
-		Timeout:     45 * time.Second,
-		Stream:      false,
-	})
+	res, err := t.ask(ctx, cfg, model, question, contentType, data)
+	if err != nil && fallback != "" && fallback != model {
+		if cfg.Log != nil {
+			cfg.Log.Warn("vision model failed, falling back to main model",
+				"component", "vision", "model", model, "fallback", fallback, "error", err.Error())
+		}
+		res, err = t.ask(ctx, cfg, fallback, question, contentType, data)
+	}
 	if err != nil {
-		return Result{Text: "图片不可用：视觉模型调用失败。"}, nil
+		if cfg.Log != nil {
+			cfg.Log.Warn("vision model call failed", "component", "vision", "model", model,
+				"error", err.Error(), "media_id", mediaID)
+		}
+		return Result{Text: "图片不可用：视觉模型调用失败（" + visionErrorSummary(err) + "）。"}, nil
 	}
 	description := strings.TrimSpace(res.Text)
 	if description == "" {
 		return Result{Text: "图片不可用：视觉模型没有返回描述。"}, nil
 	}
 	return Result{Text: truncateRunes(description, viewImageResultChars)}, nil
+}
+
+// ask calls the vision provider with a generous reasoning budget and retries
+// once with a larger budget if the model only produced chain-of-thought/empty
+// content. The actual provider error is logged by the caller.
+func (t *viewImageTool) ask(ctx context.Context, cfg VisionConfig, model, question, contentType string, data []byte) (*ai.ChatResult, error) {
+	image := ai.DataURI(contentType, data)
+	call := func(maxTokens int) (*ai.ChatResult, error) {
+		return t.provider.Chat(ctx, ai.ChatRequest{
+			Model: model,
+			Messages: []ai.Message{{
+				Role: ai.RoleUser,
+				Parts: []ai.ContentPart{
+					ai.TextPart(question),
+					ai.ImagePart(image),
+				},
+			}},
+			Temperature: 0.2,
+			MaxTokens:   maxTokens,
+			Timeout:     45 * time.Second,
+			Stream:      false,
+		})
+	}
+	res, err := call(viewImageMaxTokens)
+	if err != nil && (errors.Is(err, ai.ErrReasoningOnlyCompletion) || errors.Is(err, ai.ErrEmptyCompletion)) {
+		if cfg.Log != nil {
+			cfg.Log.Warn("vision model produced no final text, retrying with larger budget",
+				"component", "vision", "model", model, "error", err.Error(), "max_tokens", viewImageRetryMaxTokens)
+		}
+		return call(viewImageRetryMaxTokens)
+	}
+	return res, err
+}
+
+// visionErrorSummary keeps the model-facing failure short and never leaks
+// upstream URLs/credentials; the full error is logged by the caller.
+func visionErrorSummary(err error) string {
+	switch {
+	case errors.Is(err, ai.ErrReasoningOnlyCompletion):
+		return "模型只输出推理，未给出描述"
+	case errors.Is(err, ai.ErrEmptyCompletion):
+		return "模型没有返回内容"
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+		return "视觉模型超时"
+	default:
+		return "上游接口错误"
+	}
 }
 
 // truncateRunes bounds s to n runes without adding a marker: the caller decides

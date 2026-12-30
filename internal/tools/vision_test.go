@@ -61,6 +61,9 @@ func TestViewImageDescribesACachedImage(t *testing.T) {
 	if provider.req.Model != "vision-model" {
 		t.Fatalf("应使用专用视觉模型，实际 %q", provider.req.Model)
 	}
+	if provider.req.MaxTokens < 1024 {
+		t.Fatalf("视觉模型是 reasoning 模型，需要足够 token 预算，实际 %d", provider.req.MaxTokens)
+	}
 	if len(provider.req.Messages) != 1 || len(provider.req.Messages[0].Parts) != 2 {
 		t.Fatalf("请求应包含文本 + 图片两部分：%#v", provider.req.Messages)
 	}
@@ -85,6 +88,71 @@ func TestViewImageFallsBackToTheMainModel(t *testing.T) {
 	}
 }
 
+type sequenceVisionProvider struct {
+	responses []struct {
+		text string
+		err  error
+	}
+	requests []ai.ChatRequest
+}
+
+func (p *sequenceVisionProvider) Chat(_ context.Context, req ai.ChatRequest) (*ai.ChatResult, error) {
+	p.requests = append(p.requests, req)
+	idx := len(p.requests) - 1
+	if idx >= len(p.responses) {
+		return nil, errors.New("no more scripted responses")
+	}
+	r := p.responses[idx]
+	if r.err != nil {
+		return nil, r.err
+	}
+	return &ai.ChatResult{Text: r.text}, nil
+}
+
+func TestViewImageRetriesReasoningOnlyWithLargerBudget(t *testing.T) {
+	provider := &sequenceVisionProvider{responses: []struct {
+		text string
+		err  error
+	}{
+		{err: ai.ErrReasoningOnlyCompletion},
+		{text: "图里有一只白鸭子"},
+	}}
+	tool := NewViewImage(&fakeImageLoader{contentType: "image/png", data: []byte("x")}, provider, visionConfig("vision-model", "main-model"))
+	res, err := tool.Run(context.Background(), []byte(`{"media_id":"id","question":"这是什么？"}`), nil)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !strings.Contains(res.Text, "白鸭子") {
+		t.Fatalf("description = %q", res.Text)
+	}
+	if len(provider.requests) != 2 {
+		t.Fatalf("expected a reasoning-only retry, got %d calls", len(provider.requests))
+	}
+	if provider.requests[0].MaxTokens != viewImageMaxTokens || provider.requests[1].MaxTokens != viewImageRetryMaxTokens {
+		t.Fatalf("token budgets = %d -> %d, want %d -> %d", provider.requests[0].MaxTokens, provider.requests[1].MaxTokens, viewImageMaxTokens, viewImageRetryMaxTokens)
+	}
+}
+
+func TestViewImageFallsBackToMainModelWhenVisionModelFails(t *testing.T) {
+	provider := &sequenceVisionProvider{responses: []struct {
+		text string
+		err  error
+	}{
+		{err: errors.New("vision upstream 503")},
+		{text: "主模型也能看见这张图"},
+	}}
+	tool := NewViewImage(&fakeImageLoader{contentType: "image/png", data: []byte("x")}, provider, visionConfig("vision-model", "main-model"))
+	res, err := tool.Run(context.Background(), []byte(`{"media_id":"id"}`), nil)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !strings.Contains(res.Text, "主模型也能看见") {
+		t.Fatalf("description = %q", res.Text)
+	}
+	if len(provider.requests) != 2 || provider.requests[0].Model != "vision-model" || provider.requests[1].Model != "main-model" {
+		t.Fatalf("model calls = %+v", provider.requests)
+	}
+}
 func TestViewImageUnavailableCasesAreTextNotErrors(t *testing.T) {
 	visionErr := errors.New("upstream down")
 	cases := []struct {

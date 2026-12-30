@@ -209,7 +209,7 @@ func New(opts Options) *Dispatcher {
 		d.tools.Register(tools.NewRenderMarkdown())
 		d.tools.Register(tools.NewViewImage(d.media, d.ai, func() tools.VisionConfig {
 			s := d.settings.Effective()
-			return tools.VisionConfig{Enabled: s.VisionEnabled, Model: s.HumanStatusVisionModel, FallbackModel: s.Model}
+			return tools.VisionConfig{Enabled: s.VisionEnabled, Model: s.HumanStatusVisionModel, FallbackModel: s.Model, Log: d.log}
 		}))
 	}
 
