@@ -263,6 +263,7 @@ func (d *Dispatcher) reflect(ctx context.Context, s settings.Settings, groupOpen
 	callCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	res, err := d.backgroundChat(callCtx, ai.ChatRequest{
+		Purpose:     settings.ModelPurposeProactive,
 		Model:       s.Model,
 		Messages:    []ai.Message{{Role: ai.RoleUser, Content: fmt.Sprintf(reflectPrompt, strings.Join(lines, "\n"))}},
 		Temperature: 0.7,

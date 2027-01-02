@@ -79,6 +79,8 @@
     "memory_max_per_scope",
     "model",
     "model_context_tokens",
+    "model_providers",
+    "model_routes",
     "openai_api_key",
     "openai_base_url",
     "persona",

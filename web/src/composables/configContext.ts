@@ -1,7 +1,7 @@
 // 设置页共享上下文：多级子页面共用同一份 draft / patch / 保存逻辑。
 import type { InjectionKey, Ref } from 'vue'
 import { inject, provide } from 'vue'
-import type { ConfigData, EditableConfig, TestAiResult } from '@/api/types'
+import type { ConfigData, EditableConfig, ModelProviderConfig, ModelRouteConfig, TestAiResult } from '@/api/types'
 
 export interface EditableDraft {
   system_prompt: string
@@ -14,6 +14,8 @@ export interface EditableDraft {
   context_max_turns: number | null
   context_max_tokens: number | null
   model_context_tokens: number | null
+  model_providers: ModelProviderConfig[]
+  model_routes: ModelRouteConfig[]
   history_ttl_hours: number | null
   reply_max_chars: number | null
   reply_max_segments: number | null
@@ -206,6 +208,8 @@ export function emptyDraft(): EditableDraft {
     context_max_turns: null,
     context_max_tokens: null,
     model_context_tokens: null,
+    model_providers: [],
+    model_routes: [],
     history_ttl_hours: null,
     reply_max_chars: null,
     reply_max_segments: null,
@@ -466,6 +470,12 @@ export function assign(target: EditableDraft, source: EditableConfig | EditableD
   target.context_max_turns = source.context_max_turns ?? null
   target.context_max_tokens = source.context_max_tokens ?? null
   target.model_context_tokens = source.model_context_tokens ?? null
+  target.model_providers = Array.isArray(source.model_providers)
+    ? source.model_providers.map((p) => ({ ...p }))
+    : []
+  target.model_routes = Array.isArray(source.model_routes)
+    ? source.model_routes.map((r) => ({ ...r, fallbacks: (r.fallbacks ?? []).map((f) => ({ ...f })) }))
+    : []
   target.history_ttl_hours = source.history_ttl_hours ?? null
   target.reply_max_chars = source.reply_max_chars ?? null
   target.reply_max_segments = source.reply_max_segments ?? null
@@ -693,6 +703,12 @@ export function buildPatch(draft: EditableDraft, base: EditableDraft): Partial<E
   }
   // 空 = 没动它（后端从来不下发真实密钥，所以「空」不可能是用户主动清空）。
   if (draft.openai_api_key.trim()) changed.openai_api_key = draft.openai_api_key.trim()
+  if (JSON.stringify(draft.model_providers) !== JSON.stringify(base.model_providers)) {
+    changed.model_providers = draft.model_providers
+  }
+  if (JSON.stringify(draft.model_routes) !== JSON.stringify(base.model_routes)) {
+    changed.model_routes = draft.model_routes
+  }
   if (draft.model !== base.model) changed.model = draft.model
   if (draft.early_reply_enabled !== base.early_reply_enabled) {
     changed.early_reply_enabled = draft.early_reply_enabled

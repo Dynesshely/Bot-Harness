@@ -91,6 +91,7 @@ func (d *Dispatcher) converse(ctx context.Context, in *Inbound, s settings.Setti
 	)
 	for step := 0; ; step++ {
 		req := ai.ChatRequest{
+			Purpose:     settings.ModelPurposeMain,
 			Model:       s.Model,
 			Messages:    messages,
 			Temperature: s.Temperature,
@@ -129,7 +130,8 @@ func (d *Dispatcher) converse(ctx context.Context, in *Inbound, s settings.Setti
 			copy(textMessages, messages)
 			textMessages[len(textMessages)-1] = ai.Message{Role: ai.RoleUser, Content: userText}
 			out = d.callModel(ctx, ai.ChatRequest{
-				Model: s.Model, Messages: textMessages,
+				Purpose: settings.ModelPurposeMain,
+				Model:   s.Model, Messages: textMessages,
 				Temperature: s.Temperature, MaxTokens: s.MaxTokens, Stream: true, Tools: defs,
 			}, in, s, conv.ID, false, false)
 			if out.result != nil {
@@ -162,7 +164,8 @@ func (d *Dispatcher) converse(ctx context.Context, in *Inbound, s settings.Setti
 					"max_tokens", completionRetryTokens(s.MaxTokens),
 					"conversation", conv.ID)
 				retry := d.callModel(ctx, ai.ChatRequest{
-					Model: s.Model, Messages: messages, Temperature: s.Temperature,
+					Purpose: settings.ModelPurposeMain,
+					Model:   s.Model, Messages: messages, Temperature: s.Temperature,
 					MaxTokens: completionRetryTokens(s.MaxTokens), Stream: true, Tools: nil,
 				}, in, s, conv.ID, false, false)
 				if retry.result != nil {

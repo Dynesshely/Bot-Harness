@@ -258,6 +258,7 @@ func (d *Dispatcher) decideCommitment(ctx context.Context, s settings.Settings, 
 		defer d.aiSem.Release()
 	}
 	res, err := d.ai.Chat(callCtx, ai.ChatRequest{
+		Purpose:     settings.ModelPurposeCommitment,
 		Model:       s.Model,
 		Messages:    []ai.Message{{Role: ai.RoleSystem, Content: commitmentDecisionMarker}, {Role: ai.RoleUser, Content: prompt}},
 		Temperature: 0.5,

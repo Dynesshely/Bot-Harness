@@ -90,7 +90,7 @@ func (d *Dispatcher) rankExpressionsByEmbedding(ctx context.Context, s settings.
 		return candidates
 	}
 
-	contexts, err := d.ai.Embeddings(ctx, model, []string{userText})
+	contexts, err := d.ai.Embeddings(ctx, model, []string{userText}, settings.ModelPurposeExpressionEmbedding)
 	if err != nil || len(contexts) != 1 {
 		d.log.Debug("expression embedding failed; using fast recall", "component", "expression", "error", errString(err))
 		return candidates
@@ -112,7 +112,7 @@ func (d *Dispatcher) rankExpressionsByEmbedding(ctx context.Context, s settings.
 			missingTexts = missingTexts[:ai.MaxEmbeddingInputs]
 			missing = missing[:ai.MaxEmbeddingInputs]
 		}
-		vecs, eerr := d.ai.Embeddings(ctx, model, missingTexts)
+		vecs, eerr := d.ai.Embeddings(ctx, model, missingTexts, settings.ModelPurposeExpressionEmbedding)
 		if eerr != nil || len(vecs) != len(missing) {
 			d.log.Debug("expression candidate embedding failed; using fast recall", "component", "expression", "error", errString(eerr))
 			return candidates
@@ -164,7 +164,8 @@ func (d *Dispatcher) selectExpressions(ctx context.Context, s settings.Settings,
 	callCtx, cancel := context.WithTimeout(ctx, expressionSelectTimeout)
 	defer cancel()
 	res, err := d.backgroundChat(callCtx, ai.ChatRequest{
-		Model: s.Model, Messages: []ai.Message{{Role: ai.RoleUser, Content: b.String()}},
+		Purpose: settings.ModelPurposeExpressionSelect,
+		Model:   s.Model, Messages: []ai.Message{{Role: ai.RoleUser, Content: b.String()}},
 		Temperature: 0, MaxTokens: 120, Stream: false,
 	})
 	if err != nil || res == nil {
@@ -298,7 +299,8 @@ func (d *Dispatcher) learnExpressions(ctx context.Context, conversationID string
 		input := truncateRunes(b.String(), expressionContextRunes)
 
 		res, err := d.backgroundChat(runCtx, ai.ChatRequest{
-			Model: s.Model,
+			Purpose: settings.ModelPurposeExpressionLearn,
+			Model:   s.Model,
 			Messages: []ai.Message{{Role: ai.RoleSystem, Content: expressionLearnPrompt},
 				{Role: ai.RoleUser, Content: input}},
 			Temperature: 0, MaxTokens: 1500, Stream: false,

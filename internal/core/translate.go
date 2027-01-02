@@ -88,7 +88,8 @@ func (d *Dispatcher) translateOnce(ctx context.Context, s settings.Settings, mod
 		maxTokens = s.MaxTokens
 	}
 	res, err := d.ai.Chat(callCtx, ai.ChatRequest{
-		Model: model,
+		Purpose: settings.ModelPurposeTranslate,
+		Model:   model,
 		Messages: []ai.Message{
 			{Role: ai.RoleSystem, Content: translateSystem},
 			{Role: ai.RoleUser, Content: "把下面内容直接翻译成" + target +

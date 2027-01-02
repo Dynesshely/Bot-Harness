@@ -29,6 +29,28 @@ export interface ErrEnvelope {
  * 1. 认证
  * ------------------------------------------------------------------ */
 
+export interface ModelProviderConfig {
+  id: string
+  name?: string
+  base_url: string
+  api_key?: string
+  timeout_seconds?: number
+  disabled?: boolean
+}
+
+export interface ModelFallbackConfig {
+  provider?: string
+  model: string
+}
+
+export interface ModelRouteConfig {
+  purpose: string
+  provider?: string
+  model?: string
+  max_tokens?: number
+  fallbacks?: ModelFallbackConfig[]
+}
+
 export interface LoginResult {
   authenticated: boolean
 }
@@ -194,6 +216,8 @@ export interface EditableConfig {
   context_max_turns?: number
   context_max_tokens?: number
   model_context_tokens?: number
+  model_providers?: ModelProviderConfig[]
+  model_routes?: ModelRouteConfig[]
   history_ttl_hours?: number
   reply_max_chars?: number
   reply_max_segments?: number
