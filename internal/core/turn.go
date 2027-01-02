@@ -179,10 +179,7 @@ func (d *Dispatcher) processMessage(ctx context.Context, in *Inbound, cfg settin
 		systemPrompt = appendSystemBlock(systemPrompt, visionSystemPrompt)
 	}
 
-	budget := effectiveContextLimit(s) - s.MaxTokens
-	if budget < 256 {
-		budget = 256
-	}
+	budget := contextBudgetForTurn(s, in, d.agentTools(s, cfg, in))
 	// 长期记忆：把与本轮相关的事实贴进系统提示词（群记忆只在该群可见）。
 	if mem := d.memoryBlock(ctx, in, s, cfg, userText); mem != "" {
 		systemPrompt += "\n\n" + mem
