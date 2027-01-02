@@ -42,6 +42,7 @@ var postgresTimestampColumns = []string{
 	"admin_sessions.created_at",
 	"admin_sessions.expires_at",
 	"admin_sessions.last_used_at",
+	"model_usage.created_at",
 	"media.created_at",
 	"memories.created_at",
 	"memories.last_used_at",

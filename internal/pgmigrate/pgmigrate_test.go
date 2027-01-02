@@ -248,8 +248,8 @@ func freshDatabase(t *testing.T, dsn string) string {
 }
 
 func TestTableOrderCoversEveryTable(t *testing.T) {
-	if len(TableOrder) != 22 {
-		t.Fatalf("TableOrder has %d tables, want 22", len(TableOrder))
+	if len(TableOrder) != 23 {
+		t.Fatalf("TableOrder has %d tables, want 23", len(TableOrder))
 	}
 	seen := map[string]bool{}
 	for _, name := range TableOrder {

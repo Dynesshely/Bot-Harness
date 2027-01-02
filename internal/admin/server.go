@@ -151,6 +151,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/groups/names", s.protected(s.handleGroupNames))
 	s.mux.HandleFunc("GET /api/groups/{group_openid}/state", s.protected(s.handleGroupState))
 	s.mux.HandleFunc("GET /api/stats", s.protected(s.handleStats))
+	s.mux.HandleFunc("GET /api/usage", s.protected(s.handleUsage))
 	s.mux.HandleFunc("GET /api/events/stream", s.protected(s.handleEventStream))
 	s.mux.HandleFunc("POST /api/actions/reconnect", s.protected(s.handleReconnect))
 	s.mux.HandleFunc("POST /api/actions/reload-token", s.protected(s.handleReloadToken))
