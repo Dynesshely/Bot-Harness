@@ -1938,6 +1938,10 @@ const (
 	TaskCanceled = "canceled"
 )
 
+// maxTaskAttempts bounds retries after worker crashes; an expired lease beyond
+// this limit is marked failed during the next lease pass instead of looping.
+const maxTaskAttempts = 5
+
 // TaskInput is one scheduled reminder.
 type TaskInput struct {
 	ConversationID string `json:"conversation_id"`
@@ -2006,10 +2010,20 @@ func (s *Store) LeaseDueTasks(ctx context.Context, now time.Time, limit int, lea
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	// Retire exhausted crashed leases before selecting recoverable work.
+	if _, err := s.txExecContext(ctx, tx, `
+UPDATE scheduled_tasks SET status = ?, error = ?, lease_until = `+s.dialect.EmptyTimeLiteral()+`
+ WHERE status = ? AND lease_until IS NOT NULL AND lease_until < ? AND attempts >= ?`,
+		TaskFailed, "lease expired after max attempts", TaskLeased, nowStr, maxTaskAttempts); err != nil {
+		return nil, err
+	}
 	rows, err := s.txQueryContext(ctx, tx, `
 SELECT id FROM scheduled_tasks
- WHERE status = ? AND due_at <= ? AND (`+s.dialect.TimeIsUnset("lease_until")+` OR lease_until < ?)
- ORDER BY due_at ASC LIMIT ?`, TaskPending, nowStr, nowStr, limit)
+ WHERE due_at <= ? AND attempts < ? AND (
+   (status = ? AND (`+s.dialect.TimeIsUnset("lease_until")+` OR lease_until < ?))
+   OR (status = ? AND lease_until IS NOT NULL AND lease_until < ?)
+ )
+ ORDER BY due_at ASC LIMIT ?`, nowStr, maxTaskAttempts, TaskPending, nowStr, TaskLeased, nowStr, limit)
 	if err != nil {
 		return nil, err
 	}

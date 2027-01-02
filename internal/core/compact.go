@@ -88,7 +88,7 @@ func (d *Dispatcher) compactOnce(ctx context.Context, conversationID string, s s
 	if err != nil {
 		return err
 	}
-	if len(msgs) <= compactKeepMessages {
+	if len(msgs) <= 1 {
 		return nil
 	}
 	tokens := estimateMessagesTokens(msgs)
@@ -98,16 +98,26 @@ func (d *Dispatcher) compactOnce(ctx context.Context, conversationID string, s s
 	}
 	trigger := budget * compactTriggerPercent / 100
 	// Either the token budget is filling up, or we hit the load window and must
-	// advance the cursor before older messages become unreachable.
+	// advance the cursor before older messages become unreachable. Token pressure
+	// must be able to trigger compaction even when the count is below keep-window.
 	if tokens <= trigger && len(msgs) < historyLimit(s) {
 		return nil
+	}
+	keep := compactKeepMessages
+	if len(msgs) <= keep {
+		// Token-first compaction: keep the freshest half so an oversized image/
+		// long-message batch cannot exceed the window before 200 messages exist.
+		keep = len(msgs) / 2
+		if keep < 1 {
+			keep = 1
+		}
 	}
 
 	maxInput := compactInputMaxChars - len([]rune(cur.Summary)) - 128
 	if maxInput < 2000 {
 		maxInput = 2000
 	}
-	cutLimit := len(msgs) - compactKeepMessages
+	cutLimit := len(msgs) - keep
 	if cutLimit > len(msgs) {
 		cutLimit = len(msgs)
 	}

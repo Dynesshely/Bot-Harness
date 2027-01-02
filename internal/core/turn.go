@@ -230,11 +230,20 @@ func (d *Dispatcher) processMessage(ctx context.Context, in *Inbound, cfg settin
 		d.finishRecord(rec, "failed", "ai concurrency wait: "+err.Error(), time.Since(start).Milliseconds())
 		return
 	}
-	defer d.aiSem.Release()
-
 	d.metrics.AIInFlight.Add(1)
 	d.metrics.AIRequests.Add(1)
-	defer d.metrics.AIInFlight.Add(-1)
+	aiPermitHeld := true
+	releaseAIPermit := func() {
+		if !aiPermitHeld {
+			return
+		}
+		aiPermitHeld = false
+		d.aiSem.Release()
+		d.metrics.AIInFlight.Add(-1)
+	}
+	// Keep the AI permit through all model calls (converse, polish, translate)
+	// but release it before persistence, humanized waits and QQ delivery.
+	defer releaseAIPermit()
 
 	// converse 负责整轮：工具循环、多模态降级重试、以及只发一次的「让我想想」。
 	outcome, _ := d.converse(aiCtx, in, s, cfg, conv, messages, modelUserText, hasVisionParts(messages))
@@ -360,6 +369,7 @@ func (d *Dispatcher) processMessage(ctx context.Context, in *Inbound, cfg settin
 		"conversation", conv.ID)
 	d.stats.RecordTokens(totalTokens)
 	d.metrics.TokensUsed.Add(int64(totalTokens))
+	releaseAIPermit()
 
 	// Persist the turn before delivering, so a delivery failure still leaves a
 	// coherent context for the next question.

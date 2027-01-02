@@ -154,3 +154,42 @@ func TestEffectiveContextLimitUsesSmallerWindow(t *testing.T) {
 		t.Fatalf("zero model window should fall back to logical cap, got %d", got)
 	}
 }
+
+// Token pressure must trigger compaction even when the message count is below
+// the old 200-message keep window, otherwise the oldest turns are silently cut
+// by BuildChatMessages with no summary.
+func TestCompactTriggersOnTokensBelowKeepWindow(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"token 压力摘要"},"finish_reason":"stop"}]}`)
+	}))
+	defer upstream.Close()
+	st, err := store.Open(t.TempDir() + "/token-compact.db")
+	if err != nil {
+		t.Fatalf("store: %v", err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	conv := &store.Conversation{ID: "group:GT:UT", Scene: "group", GroupOpenID: "GT"}
+	if err := st.EnsureConversation(ctx, conv); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 40; i++ {
+		if _, err := st.AppendMessageID(ctx, store.MessageInput{ConversationID: conv.ID, Role: "user", Content: strings.Repeat("很长的历史内容", 200), Kind: store.KindDialogue}); err != nil {
+			t.Fatalf("append %d: %v", i, err)
+		}
+	}
+	s := settings.Defaults()
+	s.Model = "test-model"
+	s.MaxTokens = 100
+	s.ContextMaxTokens = 1000
+	s.ContextMaxTurns = 600
+	d := &Dispatcher{st: st, ai: ai.NewClient(upstream.URL+"/v1", "k", upstream.Client()), log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	if err := d.compactOnce(ctx, conv.ID, s, false); err != nil {
+		t.Fatalf("compact: %v", err)
+	}
+	sum, err := st.GetConversationSummary(ctx, conv.ID)
+	if err != nil || sum.Summary == "" || sum.ThroughMessageID == 0 {
+		t.Fatalf("token pressure did not compact below keep window: %+v err=%v", sum, err)
+	}
+}
