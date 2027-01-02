@@ -93,7 +93,7 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
           <HelpTip text="改动凭证后需要重连（「系统与诊断」里的按钮）。" />
         </h2>
       </div>
-      <div class="card-body grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div class="card-body grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
         <TextField
           v-model="draft.qq_app_id"
           label="AppID qq_app_id"
@@ -162,7 +162,7 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
         </h2>
       </div>
       <div class="card-body space-y-4">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           <ToggleField
             v-model="draft.command_panel_enabled"
             label="启动时自动同步 command_panel_enabled"
@@ -234,7 +234,7 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
           <HelpTip text="口令与监听地址都在数据库里，重启后仍然有效。" />
         </h2>
       </div>
-      <div class="card-body grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div class="card-body grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
         <div>
           <div class="field-label">
             <label class="label" for="cfg-admin-token">后台口令 admin_token</label>
@@ -264,7 +264,7 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
           placeholder="可选：例如 /app/prompts/system.md"
           hint="数据库里的 system_prompt 优先级更高"
         />
-        <div class="sm:col-span-2 xl:col-span-3">
+        <div class="sm:col-span-2 2xl:col-span-3">
           <div class="field-label">
             <label class="label" for="cfg-tls-ca">额外 CA 文件 tls_extra_ca_files</label>
             <HelpTip text="每行一个路径，用私有 CA 签发的内部端点需要它。改完需要重启。" />

@@ -53,7 +53,7 @@ const { draft } = useConfig()
               />
             </h3>
           </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             <SelectMenu
               id="cfg-humanize"
               v-model="draft.humanize_level"
@@ -124,7 +124,7 @@ const { draft } = useConfig()
               :max="15"
               hint="群最近 60 秒至少 3 条人类消息时等待的秒数"
             />
-            <div class="sm:col-span-2 xl:col-span-1">
+            <div class="sm:col-span-2 2xl:col-span-1">
               <div class="field-label">
                 <label class="label" for="cfg-persona">人设 persona</label>
                 <HelpTip text="一句话描述角色，会附加到系统提示词。" />
@@ -137,8 +137,8 @@ const { draft } = useConfig()
               />
             </div>
           </div>
-          <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <div class="sm:col-span-2 xl:col-span-2">
+          <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+            <div class="sm:col-span-2 2xl:col-span-2">
               <div class="field-label">
                 <label class="label" for="cfg-style-variants">口吻轮换 reply_style_variants</label>
                 <HelpTip text="每行一条备用说话方式，最多 8 条、每条 200 字。留空 = 不启用。" />
@@ -189,7 +189,7 @@ const { draft } = useConfig()
             />
           </div>
           <div
-            class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3"
             :class="draft.expression_enabled ? '' : 'opacity-60'"
           >
             <SelectMenu
@@ -269,10 +269,10 @@ const { draft } = useConfig()
             />
           </div>
           <div
-            class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3"
             :class="draft.polish_enabled ? '' : 'opacity-60'"
           >
-            <div class="sm:col-span-2 xl:col-span-1">
+            <div class="sm:col-span-2 2xl:col-span-1">
               <TextField
                 v-model="draft.polish_model"
                 label="润色模型 polish_model"
@@ -342,7 +342,7 @@ const { draft } = useConfig()
               class="min-w-[12rem]"
             />
           </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             <NumberField
               v-model="draft.manual_send_per_minute"
               label="全局每分钟上限 manual_send_per_minute"
@@ -381,7 +381,7 @@ const { draft } = useConfig()
               class="min-w-[10rem]"
             />
           </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             <NumberField
               v-model="draft.early_reply_delay_seconds"
               label="触发延迟 early_reply_delay_seconds（秒）"
@@ -389,7 +389,7 @@ const { draft } = useConfig()
               :max="60"
               hint="超过该时长仍无回复时，先用被动回复安抚用户"
             />
-            <div class="sm:col-span-1 xl:col-span-2">
+            <div class="sm:col-span-1 2xl:col-span-2">
               <TextField
                 v-model="draft.early_reply_text"
                 label="提前回复文案 early_reply_text"
@@ -422,7 +422,7 @@ const { draft } = useConfig()
               class="min-w-[12rem]"
             />
           </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             <NumberField
               v-model="draft.commitment_max_open_per_member"
               label="未收口上限 commitment_max_open_per_member"

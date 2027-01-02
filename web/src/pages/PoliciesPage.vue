@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import HelpTip from '@/components/HelpTip.vue'
@@ -328,7 +328,7 @@ async function load() {
   }
 }
 
-onMounted(() => void load())
+
 
 /** 变化的字段（只提交被修改的字段，减少误覆盖）。 */
 const patch = computed<Partial<Policies>>(() => {
@@ -369,6 +369,69 @@ const emptyOverride = computed(
 )
 
 const warnings = computed(() => original.value?.warnings ?? [])
+
+/** 页面分区（左侧锚点轨的条目；顺序与页面顺序一致）。 */
+interface PolicySection {
+  id: string
+  label: string
+  /** 只有平台返回了群权限事实时才显示这一项。 */
+  needsPlatform?: boolean
+}
+
+const SECTIONS: PolicySection[] = [
+  { id: 'policy-platform', label: '平台权限', needsPlatform: true },
+  { id: 'policy-trigger', label: '触发模式' },
+  { id: 'policy-context', label: '上下文模式' },
+  { id: 'policy-scope', label: '上下文范围' },
+  { id: 'policy-quote', label: '引用回复' },
+  { id: 'policy-bots', label: '机器人共存' },
+  { id: 'policy-lists', label: '名单与屏蔽词' },
+  { id: 'policy-overrides', label: '按群覆盖' },
+]
+
+const showPlatform = computed(() => (original.value?.platform?.known_groups ?? 0) > 0)
+const visibleSections = computed(() => SECTIONS.filter((item) => !item.needsPlatform || showPlatform.value))
+
+const activeSection = ref<string>(SECTIONS[1].id)
+let sectionObserver: IntersectionObserver | null = null
+
+// 每次重新读取策略后，高亮回到最上面的分区（滚动位置也回到顶部）。
+watch(original, () => {
+  activeSection.value = visibleSections.value[0]?.id ?? activeSection.value
+})
+
+/**
+ * 分区轨的高亮跟随滚动：观察每个分区在内容滚动容器里的可见性，取最靠上的那个。
+ * jsdom / 老浏览器没有 IntersectionObserver 时直接跳过（高亮停在点击 / 默认值上）。
+ */
+function observeSections() {
+  if (typeof IntersectionObserver === 'undefined' || typeof document === 'undefined') return
+  const root = document.querySelector('main.scroll-area')
+  sectionObserver = new IntersectionObserver(
+    (entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+      const id = visible[0]?.target.id
+      if (id) activeSection.value = id
+    },
+    { root, rootMargin: '-96px 0px -55% 0px', threshold: [0, 0.1] },
+  )
+  for (const item of SECTIONS) {
+    const el = document.getElementById(item.id)
+    if (el) sectionObserver.observe(el)
+  }
+}
+
+onMounted(() => {
+  void load()
+  void nextTick(observeSections)
+})
+
+onBeforeUnmount(() => {
+  sectionObserver?.disconnect()
+  sectionObserver = null
+})
 
 const contextScopeBadge = computed<BadgeInfo>(() =>
   original.value?.context_scope === 'include_unaddressed'
@@ -483,22 +546,11 @@ function setOverrideQpm(row: GroupOverride, value: string) {
         <StatusBadge :info="triggerModeBadge(original?.trigger_mode)" />
         <StatusBadge :info="contextModeBadge(original?.context_mode)" />
         <StatusBadge :info="contextScopeBadge" />
-        <span v-if="dirty" class="badge border-amber-500/40 bg-amber-500/10 text-amber-300">
-          有未保存的修改
-        </span>
       </div>
       <div class="flex items-center gap-2">
         <button type="button" class="btn" :disabled="loading" @click="load">
           <AppIcon name="refresh" :size="15" :class="loading ? 'animate-spin' : ''" />
           重新加载
-        </button>
-        <button type="button" class="btn" :disabled="!dirty || saving" @click="reset">撤销修改</button>
-        <button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="save">
-          <span
-            v-if="saving"
-            class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white"
-          />
-          保存策略
         </button>
       </div>
     </div>
@@ -511,10 +563,29 @@ function setOverrideQpm(row: GroupOverride, value: string) {
       {{ error }}
     </p>
 
+    <div class="lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <!-- 分区轨：长页面里的锚点导航，宽屏固定在左侧 -->
+      <aside class="hidden lg:sticky lg:top-6 lg:block">
+        <nav aria-label="策略分区" class="space-y-0.5">
+          <a
+            v-for="item in visibleSections"
+            :key="item.id"
+            :href="`#${item.id}`"
+            class="rail-link"
+            :class="activeSection === item.id ? 'rail-link-active' : ''"
+            @click="activeSection = item.id"
+          >
+            {{ item.label }}
+          </a>
+        </nav>
+      </aside>
+
+      <div class="min-w-0 space-y-4">
+
     <!-- 平台侧权限事实：不再用 .env 闸门，只做提示 -->
     <div
       v-if="original && original.platform && original.platform.known_groups > 0"
-      class="card px-4 py-3.5"
+      id="policy-platform" class="card anchor-section px-4 py-3.5"
     >
       <div class="flex flex-wrap items-center gap-2">
         <AppIcon name="key" :size="16" class="text-sky-400" />
@@ -569,7 +640,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
     </div>
 
     <!-- 触发模式 -->
-    <section class="card">
+<section id="policy-trigger" class="card anchor-section">
       <div class="card-header">
         <h2 class="card-title">
           <AppIcon name="bolt" :size="16" class="text-sky-400" />
@@ -611,7 +682,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
     </section>
 
     <!-- 上下文模式 -->
-    <section class="card">
+<section id="policy-context" class="card anchor-section">
       <div class="card-header">
         <h2 class="card-title">
           <AppIcon name="users" :size="16" class="text-sky-400" />
@@ -654,7 +725,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
 
     <!-- 白名单与屏蔽词 -->
         <!-- 上下文范围 -->
-    <section class="card">
+<section id="policy-scope" class="card anchor-section">
       <div class="card-header">
         <h2 class="card-title">
           <AppIcon name="inbox" :size="16" class="text-violet-400" />
@@ -693,7 +764,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
     </section>
 
     <!-- 引用回复 -->
-    <section class="card">
+<section id="policy-quote" class="card anchor-section">
       <div class="card-header">
         <h2 class="card-title">
           <AppIcon name="chatAlt" :size="16" class="text-sky-400" />
@@ -715,7 +786,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
     </section>
 
     <!-- 与其他机器人共存 -->
-    <section class="card">
+<section id="policy-bots" class="card anchor-section">
       <div class="card-header">
         <h2 class="card-title">
           <AppIcon name="cpu" :size="16" class="text-violet-400" />
@@ -734,7 +805,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
       </div>
     </section>
 
-<section class="card">
+<section id="policy-lists" class="card anchor-section">
       <div class="card-header">
         <h2 class="card-title">
           <AppIcon name="shield" :size="16" class="text-sky-400" />
@@ -802,7 +873,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
     </section>
 
     <!-- 按群覆盖：每群一张卡片，字段全部平铺在卡片内 -->
-    <section class="card">
+<section id="policy-overrides" class="card anchor-section">
       <div class="card-header">
         <h2 class="card-title">
           <AppIcon name="list" :size="16" class="text-sky-400" />
@@ -1036,11 +1107,27 @@ function setOverrideQpm(row: GroupOverride, value: string) {
       </div>
     </section>
 
-    <div class="flex items-center justify-end gap-2">
-      <button type="button" class="btn" :disabled="!dirty || saving" @click="reset">撤销修改</button>
-      <button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="save">
-        保存策略
-      </button>
+        <div
+          class="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700/80 bg-slate-900/95 px-4 py-2.5 shadow-2xl backdrop-blur"
+        >
+          <span class="flex items-center gap-2 text-xs" :class="dirty ? 'text-amber-300' : 'text-slate-500'">
+            <span
+              class="h-2 w-2 rounded-full"
+              :class="dirty ? 'bg-amber-400 pulse-dot' : 'bg-emerald-400/70'"
+              aria-hidden="true"
+            />
+            {{ dirty ? '有未保存的修改' : '策略已保存' }}
+          </span>
+          <div class="flex items-center gap-2">
+            <button type="button" class="btn btn-ghost btn-sm" :disabled="!dirty || saving" @click="reset">
+              撤销修改
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" :disabled="!dirty || saving" @click="save">
+              {{ saving ? '保存中…' : '保存策略' }}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>

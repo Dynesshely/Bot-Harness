@@ -393,6 +393,20 @@ function confidenceText(value: number): string {
   return `${Math.round(number * 100)}%`
 }
 
+function confidenceWidth(value: number): string {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return '0%'
+  return `${Math.round(Math.max(0, Math.min(1, number)) * 100)}%`
+}
+
+function confidenceBarClass(value: number): string {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return 'bg-slate-600'
+  if (number >= 0.7) return 'bg-emerald-400'
+  if (number >= 0.4) return 'bg-amber-400'
+  return 'bg-slate-500'
+}
+
 function decisionTopicsLabel(decision: JoinDecisionItem): string {
   const topics = topicsOf(decision)
   if (topics.length === 0) return ''
@@ -789,7 +803,16 @@ onMounted(async () => {
                 {{ actionLabel(decisionAction(decision)) }}
                 <span class="mono text-[11px] opacity-70">{{ decisionAction(decision) }}</span>
               </span>
-              <span class="text-xs text-slate-400">置信度 {{ confidenceText(decision.confidence) }}</span>
+              <span class="flex items-center gap-2 text-xs text-slate-400">
+                置信度 {{ confidenceText(decision.confidence) }}
+                <span class="meter w-16" aria-hidden="true">
+                  <span
+                    class="meter-fill"
+                    :class="confidenceBarClass(decision.confidence)"
+                    :style="{ width: confidenceWidth(decision.confidence) }"
+                  />
+                </span>
+              </span>
               <span
                 v-if="addressedToLabel(decision.addressed_to)"
                 class="badge"

@@ -380,16 +380,89 @@
   }
 
   /* 设置页二级导航的 tab。 */
-  .settings-tab {
-    @apply flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-slate-400 transition-colors hover:bg-slate-800/70 hover:text-slate-200;
+  /* 设置页左侧垂直导航的条目（窄屏时横向排布）。 */
+  .settings-nav-item {
+    @apply flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-400 transition-colors hover:bg-slate-800/70 hover:text-slate-200;
   }
 
-  .settings-tab-active {
+  .settings-nav-item-active {
     @apply bg-sky-500/15 text-sky-200 hover:bg-sky-500/20 hover:text-sky-100;
   }
 
+  /* 侧边栏底部的折叠开关（只在桌面端出现）。 */
+  .rail-toggle {
+    @apply hidden w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs text-slate-500 transition-colors hover:bg-slate-800/70 hover:text-slate-300 lg:flex;
+  }
+
+  /* 页面内分区轨（策略配置等长页面的左侧锚点导航）。 */
+  .rail-link {
+    @apply flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-800/60 hover:text-slate-200;
+  }
+
+  .rail-link-active {
+    @apply bg-sky-500/10 text-sky-300;
+  }
+
+  /* 锚点分区：跳转后停在顶栏下面，不被遮住。 */
+  .anchor-section {
+    scroll-margin-top: 5rem;
+  }
+
   /* ------------------------------------------------------------------ *
-   * 圆圈问号说明（HelpTip）
+   * 命令面板（⌘K）
+   * ------------------------------------------------------------------ */
+  .cmd-item {
+    @apply flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-300 transition-colors;
+  }
+
+  .cmd-item-active {
+    @apply bg-sky-500/15 text-sky-100;
+  }
+
+  .kbd {
+    @apply inline-flex shrink-0 items-center rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] leading-none text-slate-400;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 数据呈现：骨架屏 / 占比条 / 时间线
+   * ------------------------------------------------------------------ */
+  .skeleton {
+    @apply rounded bg-slate-800/80 animate-pulse;
+  }
+
+  .meter {
+    @apply h-1.5 w-full overflow-hidden rounded-full bg-slate-800;
+  }
+
+  .meter-fill {
+    @apply h-full rounded-full transition-all duration-300;
+  }
+
+  /* 事件流时间线：左侧一条竖轨，节点颜色由事件类型决定。 */
+  .timeline {
+    @apply relative space-y-2 pl-5;
+  }
+
+  .timeline::before {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    left: 0.4375rem;
+    width: 1px;
+    background: var(--border-default);
+  }
+
+  .timeline-item {
+    @apply relative;
+  }
+
+  .timeline-dot {
+    @apply absolute top-3 -left-[1.0625rem] h-2 w-2 rounded-full ring-4 ring-slate-900;
+  }
+
+  /* ------------------------------------------------------------------ *
+  * 圆圈问号说明（HelpTip）
    * ------------------------------------------------------------------ */
   .help-tip {
     @apply relative inline-flex shrink-0 align-middle;
@@ -424,6 +497,41 @@
   .scroll-y {
     @apply min-h-0 flex-1 overflow-y-auto;
   }
+}
+
+/* -------------------------------------------------------------------- *
+ * 信息密度：紧凑模式只收紧间距，不改字号阶梯。
+ * 选择器带 [data-density] 是为了压过上面的单类规则。
+ * -------------------------------------------------------------------- */
+[data-density='compact'] .card-body,
+[data-density='compact'] .section {
+  @apply p-3 sm:p-4;
+}
+
+[data-density='compact'] .card-header {
+  @apply px-4 py-2.5;
+}
+
+[data-density='compact'] .table-base thead th,
+[data-density='compact'] .th {
+  @apply px-2.5 py-2;
+}
+
+[data-density='compact'] .table-base tbody td,
+[data-density='compact'] .td {
+  @apply px-2.5 py-1.5 text-[13px];
+}
+
+[data-density='compact'] .kv {
+  @apply py-1 text-[13px];
+}
+
+[data-density='compact'] .btn {
+  @apply px-2.5 py-1;
+}
+
+[data-density='compact'] .input {
+  @apply py-1;
 }
 
 @layer utilities {

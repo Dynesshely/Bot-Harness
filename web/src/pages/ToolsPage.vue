@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import TableSkeleton from '@/components/TableSkeleton.vue'
 import { toolCallsApi, toMessage } from '@/api'
 import type { ToolCallItem } from '@/api/types'
 import { formatDateTime } from '@/utils/format'
@@ -67,6 +68,8 @@ function statusClass(status: string) {
           v-else-if="!items.length && !loading"
           title="还没有工具调用"
         />
+
+        <TableSkeleton v-else-if="loading && !items.length" :columns="5" />
 
         <div v-else class="table-wrap scroll-y sticky-head">
           <table class="table-base">

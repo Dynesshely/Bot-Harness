@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import HelpTip from '@/components/HelpTip.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
+import TableSkeleton from '@/components/TableSkeleton.vue'
 import { memoriesApi, toMessage } from '@/api'
 import type { MemoryItem } from '@/api/types'
 import { toast } from '@/composables/useToast'
@@ -155,6 +156,8 @@ function owner(item: MemoryItem) {
           v-else-if="!items.length && !loading"
           title="还没有记忆"
         />
+
+        <TableSkeleton v-else-if="loading && !items.length" :columns="4" />
 
         <div v-else class="table-wrap scroll-y sticky-head">
           <table class="table-base">

@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import HelpTip from '@/components/HelpTip.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
+import TableSkeleton from '@/components/TableSkeleton.vue'
 import { commitmentsApi, proactiveApi, tasksApi, toMessage } from '@/api'
 import type { CommitmentItem, ProactiveOverview, TaskItem } from '@/api/types'
 import { toast } from '@/composables/useToast'
@@ -204,6 +205,8 @@ function destination(t: TaskItem) {
           title="还没有承诺记录"
         />
 
+        <TableSkeleton v-else-if="commitmentsLoading && !commitments.length" :columns="4" />
+
         <div v-else class="table-wrap scroll-y sticky-head">
           <table class="table-base">
             <thead>
@@ -279,6 +282,8 @@ function destination(t: TaskItem) {
           v-else-if="!items.length && !loading"
           title="还没有定时任务"
         />
+
+        <TableSkeleton v-else-if="loading && !items.length" :columns="5" />
 
         <div v-else class="table-wrap scroll-y sticky-head">
           <table class="table-base">

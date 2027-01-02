@@ -5,6 +5,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import HelpTip from '@/components/HelpTip.vue'
 import NumberField from '@/components/NumberField.vue'
+import RadarChart from '@/components/RadarChart.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { affectApi, configApi, toMessage } from '@/api'
@@ -432,6 +433,17 @@ function dimWidth(key: string): string {
   return `${Math.max(0, Math.min(100, dimValue(key)))}%`
 }
 
+/** 雷达图：当前 5 维数值 + 内容包基线。 */
+const radarAxes = computed(() =>
+  dimensions.value.map((dimension) => ({
+    key: dimension.key,
+    label: dimension.label,
+    value: dimValue(dimension.key),
+    baseline: packDimensionDefs.value.find((item) => item.key === dimension.key)?.baseline,
+    max: 100,
+  })),
+)
+
 const behaviorCards = computed(() => {
   const value = behavior.value
   return [
@@ -792,21 +804,34 @@ const chartData = computed(() => {
           </div>
         </div>
         <div class="card-body space-y-4">
-          <div class="grid grid-cols-1 gap-x-6 gap-y-3 lg:grid-cols-2">
-            <div v-for="dimension in dimensions" :key="dimension.key" class="space-y-1">
-              <div class="flex items-baseline justify-between gap-2 text-sm">
-                <span class="text-slate-300">
-                  {{ dimension.label }}
-                  <span class="mono text-xs text-slate-500">{{ dimension.key }}</span>
-                </span>
-                <span class="tabular-nums text-slate-200">{{ dimText(dimension.key) }}</span>
+          <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_14rem] lg:items-center">
+            <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+              <div v-for="dimension in dimensions" :key="dimension.key" class="space-y-1">
+                <div class="flex items-baseline justify-between gap-2 text-sm">
+                  <span class="text-slate-300">
+                    {{ dimension.label }}
+                    <span class="mono text-xs text-slate-500">{{ dimension.key }}</span>
+                  </span>
+                  <span class="tabular-nums text-slate-200">{{ dimText(dimension.key) }}</span>
+                </div>
+                <div class="meter">
+                  <div
+                    class="meter-fill"
+                    :class="dimension.bar"
+                    :style="{ width: dimWidth(dimension.key) }"
+                  />
+                </div>
               </div>
-              <div class="h-2 overflow-hidden rounded-full bg-slate-800">
-                <div
-                  class="h-full rounded-full transition-all"
-                  :class="dimension.bar"
-                  :style="{ width: dimWidth(dimension.key) }"
-                />
+            </div>
+            <div class="mx-auto w-full max-w-[14rem]">
+              <RadarChart :axes="radarAxes" label="情绪 5 维雷达图（实线为当前值，虚线为内容包基线）" />
+              <div class="mt-1 flex items-center justify-center gap-4 text-[11px] text-slate-500">
+                <span class="flex items-center gap-1.5">
+                  <span class="h-0.5 w-4 rounded bg-sky-400" aria-hidden="true" />当前
+                </span>
+                <span class="flex items-center gap-1.5">
+                  <span class="h-0.5 w-4 border-t border-dashed border-slate-500" aria-hidden="true" />基线
+                </span>
               </div>
             </div>
           </div>
