@@ -51,14 +51,66 @@ export interface ModelRouteConfig {
   fallbacks?: ModelFallbackConfig[]
 }
 
+export type AdminRole = 'owner' | 'admin' | 'operator' | 'viewer'
+
 export interface LoginResult {
   authenticated: boolean
+  username?: string
+  role?: AdminRole
+  auth_mode?: string
 }
 
 export interface MeResult {
   authenticated: boolean
   username?: string
   auth_mode?: string
+  role?: AdminRole
+  permissions?: string[]
+}
+
+export interface AdminUser {
+  id: string
+  username: string
+  display_name: string
+  role: AdminRole
+  disabled: boolean
+  created_at: string
+  updated_at: string
+  last_login_at: string
+}
+
+export interface AdminAPIToken {
+  id: string
+  name: string
+  role: AdminRole
+  scopes: string
+  created_by: string
+  created_at: string
+  expires_at: string
+  last_used_at: string
+  revoked: boolean
+}
+
+export interface AdminAuditEntry {
+  id: string
+  actor_kind: string
+  actor_id: string
+  actor_name: string
+  actor_role: string
+  method: string
+  path: string
+  action: string
+  status: number
+  ip: string
+  user_agent: string
+  detail: string
+  created_at: string
+}
+
+export interface AuditListData {
+  items: AdminAuditEntry[]
+  count: number
+  total: number
 }
 
 /* ------------------------------------------------------------------ *

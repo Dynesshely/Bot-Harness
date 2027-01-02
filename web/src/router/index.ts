@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
-import { ensureAuth } from '@/stores/auth'
+import { can, ensureAuth } from '@/stores/auth'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -10,6 +10,8 @@ declare module 'vue-router' {
     public?: boolean
     /** 侧边栏隐藏 */
     hideInNav?: boolean
+    /** 需要的后台权限；无权限时回到概览 */
+    permission?: string
   }
 }
 
@@ -97,6 +99,18 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '日志' },
       },
       {
+        path: 'admins',
+        name: 'admins',
+        component: () => import('@/pages/AdminsPage.vue'),
+        meta: { title: '访问控制', permission: 'admins.manage' },
+      },
+      {
+        path: 'audit',
+        name: 'audit',
+        component: () => import('@/pages/AuditPage.vue'),
+        meta: { title: '审计日志', permission: 'audit.read' },
+      },
+      {
         path: 'settings',
         component: () => import('@/pages/settings/SettingsLayout.vue'),
         meta: { title: '系统设置' },
@@ -172,6 +186,9 @@ router.beforeEach(async (to) => {
       name: 'login',
       query: to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : {},
     }
+  }
+  if (to.meta.permission && !can(to.meta.permission)) {
+    return { name: 'dashboard' }
   }
   return true
 })

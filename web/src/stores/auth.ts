@@ -7,6 +7,8 @@ interface AuthState {
   authenticated: boolean
   username: string
   authMode: string
+  role: string
+  permissions: string[]
 }
 
 const state = reactive<AuthState>({
@@ -14,6 +16,8 @@ const state = reactive<AuthState>({
   authenticated: false,
   username: '',
   authMode: '',
+  role: '',
+  permissions: [],
 })
 
 let inflight: Promise<boolean> | null = null
@@ -32,6 +36,8 @@ export function ensureAuth(force = false): Promise<boolean> {
       state.authenticated = Boolean(me?.authenticated)
       state.username = me?.username ?? ''
       state.authMode = me?.auth_mode ?? ''
+      state.role = me?.role ?? ''
+      state.permissions = Array.isArray(me?.permissions) ? me.permissions : []
     } catch {
       state.authenticated = false
     } finally {
@@ -43,16 +49,20 @@ export function ensureAuth(force = false): Promise<boolean> {
   return inflight
 }
 
-export async function login(token: string): Promise<void> {
-  await authApi.login(token)
+export type LoginInput = string | { token?: string; username?: string; password?: string }
+
+export async function login(input: LoginInput): Promise<void> {
+  await authApi.login(input)
   state.checked = true
   state.authenticated = true
-  // 登录后补一次 me 以拿到 username / auth_mode（失败不影响登录结果）
+  // 登录后补一次 me 以拿到 username / role / permissions（失败不影响登录结果）
   try {
     const me = await authApi.me()
     state.authenticated = Boolean(me?.authenticated)
     state.username = me?.username ?? ''
     state.authMode = me?.auth_mode ?? ''
+    state.role = me?.role ?? ''
+    state.permissions = Array.isArray(me?.permissions) ? me.permissions : []
   } catch {
     /* ignore */
   }
@@ -71,6 +81,8 @@ export function resetAuth(): void {
   state.authenticated = false
   state.username = ''
   state.authMode = ''
+  state.role = ''
+  state.permissions = []
 }
 
 /**
@@ -90,4 +102,9 @@ export async function keepSessionAlive(): Promise<boolean> {
     /* transient failure: let the next API call decide */
   }
   return false
+}
+/** 当前登录账号是否拥有某个后台权限。旧后端/测试没有权限列表时保持兼容放行。 */
+export function can(permission: string): boolean {
+  if (!state.permissions || state.permissions.length === 0) return true
+  return state.permissions.includes(permission)
 }

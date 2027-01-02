@@ -1,4 +1,5 @@
 import { request, requestEnvelope } from './client'
+import type { QueryValue } from './client'
 import type {
   AffectConversationsData,
   AffectEventsData,
@@ -17,6 +18,10 @@ import type {
   LogItem,
   LogList,
   LogQuery,
+  AdminAPIToken,
+  AdminRole,
+  AdminUser,
+  AuditListData,
   LoginResult,
   ManualSendResult,
   MeResult,
@@ -52,11 +57,14 @@ export * from './types'
  * 1. 认证
  * ------------------------------------------------------------------ */
 
+export type LoginPayload = { token?: string; username?: string; password?: string }
+
 export const authApi = {
-  login(token: string): Promise<LoginResult> {
+  login(input: string | LoginPayload): Promise<LoginResult> {
+    const body = typeof input === 'string' ? { token: input } : input
     return request<LoginResult>('/auth/login', {
       method: 'POST',
-      body: { token },
+      body,
       skipAuthRedirect: true,
     })
   },
@@ -526,5 +534,53 @@ export const affectApi = {
       method: 'POST',
       body: { conversation },
     })
+  },
+}
+
+/* ------------------------------------------------------------------ *
+ * RBAC / 审计
+ * ------------------------------------------------------------------ */
+
+export const adminApi = {
+  list(signal?: AbortSignal): Promise<AdminUser[]> {
+    return request<{ items: AdminUser[] }>('/admins', { signal }).then((d) => d.items ?? [])
+  },
+  create(input: { username: string; password: string; display_name?: string; role: AdminRole }): Promise<AdminUser> {
+    return request<{ item: AdminUser }>('/admins', { method: 'POST', body: input }).then((d) => d.item)
+  },
+  update(id: string, input: { display_name?: string; role?: AdminRole; disabled?: boolean; password?: string }): Promise<AdminUser> {
+    return request<{ item: AdminUser }>(`/admins/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }).then((d) => d.item)
+  },
+  remove(id: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(`/admins/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+}
+
+export const tokensApi = {
+  list(signal?: AbortSignal): Promise<AdminAPIToken[]> {
+    return request<{ items: AdminAPIToken[] }>('/tokens', { signal }).then((d) => d.items ?? [])
+  },
+  create(input: { name: string; role: AdminRole; scopes?: string[]; expires_at?: string }): Promise<{ item: AdminAPIToken; token: string }> {
+    return request<{ item: AdminAPIToken; token: string }>('/tokens', { method: 'POST', body: input })
+  },
+  revoke(id: string): Promise<{ revoked: boolean }> {
+    return request<{ revoked: boolean }>(`/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+}
+
+export interface AuditQuery extends Record<string, QueryValue> {
+  actor_id?: string
+  action?: string
+  method?: string
+  status?: number
+  from?: string
+  to?: string
+  limit?: number
+  offset?: number
+}
+
+export const auditApi = {
+  list(query: AuditQuery = {}, signal?: AbortSignal): Promise<AuditListData> {
+    return request<AuditListData>('/audit', { query, signal })
   },
 }
