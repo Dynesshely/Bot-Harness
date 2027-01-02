@@ -1,1 +1,0 @@
-import{a as e,i,nt as n}from"./index-4RIFS4SL.js";function r(){return n(e)}function t(e){return n(i)}export{r as n,t};
