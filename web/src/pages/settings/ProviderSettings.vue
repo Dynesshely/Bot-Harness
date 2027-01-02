@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { MODEL_PARAM_KEYS, useConfig } from '@/composables/configContext'
 import ModalDialog from '@/components/ModalDialog.vue'
 import NumberField from '@/components/NumberField.vue'
@@ -7,6 +7,48 @@ import SelectMenu from '@/components/SelectMenu.vue'
 import ToggleField from '@/components/ToggleField.vue'
 
 const { draft, loaded, saving, apiKeySource, modelIds, modelsBaseUrl, modelsFetchedAt, modelsLoading, modelsError, customModel, modelMissingFromList, promptOpen, modelParamsOpen, modelParamsDirtyCount, openPrompt, closePrompt, toggleCustomModel, toggleModelParams, clearStoredKey, loadModels } = useConfig()
+
+const providersText = ref(JSON.stringify(draft.model_providers ?? [], null, 2))
+const routesText = ref(JSON.stringify(draft.model_routes ?? [], null, 2))
+const providersError = ref('')
+const routesError = ref('')
+
+watch(
+  () => draft.model_providers,
+  (value) => {
+    providersText.value = JSON.stringify(value ?? [], null, 2)
+  },
+  { deep: true },
+)
+watch(
+  () => draft.model_routes,
+  (value) => {
+    routesText.value = JSON.stringify(value ?? [], null, 2)
+  },
+  { deep: true },
+)
+
+function applyProviders() {
+  try {
+    const parsed = JSON.parse(providersText.value)
+    if (!Array.isArray(parsed)) throw new Error('必须是 JSON 数组')
+    draft.model_providers = parsed
+    providersError.value = ''
+  } catch (err) {
+    providersError.value = 'JSON 无效：' + (err instanceof Error ? err.message : String(err))
+  }
+}
+
+function applyRoutes() {
+  try {
+    const parsed = JSON.parse(routesText.value)
+    if (!Array.isArray(parsed)) throw new Error('必须是 JSON 数组')
+    draft.model_routes = parsed
+    routesError.value = ''
+  } catch (err) {
+    routesError.value = 'JSON 无效：' + (err instanceof Error ? err.message : String(err))
+  }
+}
 
 /**
  * 模型下拉的选项。
@@ -265,6 +307,48 @@ const modelSelectOptions = computed(() => {
             </div>
           </div>
         </div>
+        <!-- 多 Provider / 按用途路由 -->
+        <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-medium text-slate-200">多 Provider 与按用途路由</h3>
+            <span class="text-xs text-slate-500">model_providers · model_routes</span>
+          </div>
+          <p class="mb-3 text-xs text-slate-500">
+            上面填写的单一端点/密钥是旧配置，留空 model_routes 时作为默认端点。下面的 providers 用于声明多个 OpenAI 兼容端点，
+            routes 按 main / polish / translate / join_gate / human_status / human_status_vision / vision /
+            memory_extract / expression_learn / expression_select / expression_embedding / commitment /
+            proactive / compact 指定 provider + model 与可选 fallbacks；API Key 不会回显，留空会保留已保存值。
+          </p>
+          <div class="grid gap-4 lg:grid-cols-2">
+            <div>
+              <label class="label" for="cfg-model-providers">model_providers（JSON 数组）</label>
+              <textarea
+                id="cfg-model-providers"
+                v-model="providersText"
+                class="input mono h-48 resize-y text-xs leading-relaxed"
+                spellcheck="false"
+                placeholder='[{"id":"cheap","base_url":"https://api.example.com/v1","api_key":"","timeout_seconds":60}]'
+                @change="applyProviders"
+              />
+              <p v-if="providersError" class="mt-1 text-xs text-rose-300">{{ providersError }}</p>
+              <p v-else class="field-hint">字段：id / name / base_url / api_key / timeout_seconds / disabled。</p>
+            </div>
+            <div>
+              <label class="label" for="cfg-model-routes">model_routes（JSON 数组）</label>
+              <textarea
+                id="cfg-model-routes"
+                v-model="routesText"
+                class="input mono h-48 resize-y text-xs leading-relaxed"
+                spellcheck="false"
+                placeholder='[{"purpose":"main","provider":"cheap","model":"cheap-model","fallbacks":[{"provider":"strong","model":"strong-model"}]}]'
+                @change="applyRoutes"
+              />
+              <p v-if="routesError" class="mt-1 text-xs text-rose-300">{{ routesError }}</p>
+              <p v-else class="field-hint">字段：purpose / provider / model / max_tokens / fallbacks[{provider,model}]。</p>
+            </div>
+          </div>
+        </div>
+
     <!-- 系统提示词大屏编辑：直接改同一份 draft，关闭即生效（仍需点保存提交） -->
     <ModalDialog
       :open="promptOpen"
