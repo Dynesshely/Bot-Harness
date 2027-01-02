@@ -49,12 +49,9 @@ func TestValidationCallback(t *testing.T) {
 	r, _, _ := newTestReceiver(t)
 
 	body := []byte(`{"d":{"plain_token":"Arq0D5A61EgUu4OxUvOp","event_ts":"1725442341"},"op":13}`)
-	ts := "1725442341"
-	sig, ts := sign(t, body, ts)
 
+	// The real URL-validation callback has no event signature headers.
 	req := httptest.NewRequest(http.MethodPost, "/qq/webhook", bytes.NewReader(body))
-	req.Header.Set("X-Signature-Ed25519", sig)
-	req.Header.Set("X-Signature-Timestamp", ts)
 	rec := httptest.NewRecorder()
 
 	r.ServeHTTP(rec, req)
@@ -101,7 +98,7 @@ func TestDispatchEventIsForwarded(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	if got := rec.Body.String(); got != `{"op":0}` {
+	if got := rec.Body.String(); got != `{"op":12,"d":0}` {
 		t.Fatalf("unexpected ack body %q", got)
 	}
 

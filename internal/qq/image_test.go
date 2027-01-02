@@ -35,7 +35,9 @@ type imagePlatform struct {
 		Path string
 		Body SendMessageRequest
 	}
-	uploadStatus int
+	uploadStatus  int
+	messageStatus int
+	messageBody   string
 }
 
 // newImageTestPlatform wires a real Client/Sender against a fake QQ platform
@@ -78,7 +80,14 @@ func newImageTestPlatform(t *testing.T) (*imagePlatform, *Sender, *Client) {
 				Path string
 				Body SendMessageRequest
 			}{Path: r.URL.Path, Body: body})
+			status := p.messageStatus
+			failBody := p.messageBody
 			p.mu.Unlock()
+			if status != 0 {
+				w.WriteHeader(status)
+				_, _ = io.WriteString(w, failBody)
+				return
+			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"id":"MSG-OUT-IMAGE","timestamp":"2026-11-04T10:00:00+08:00","ext_info":{"ref_idx":"REFIDX_IMG"}}`)
 		default:
@@ -253,5 +262,58 @@ func TestSendImageUploadFailureReturnsAPIError(t *testing.T) {
 
 	if _, err := sender.SendImage(ctx, SendOptions{GroupOpenID: "G1"}, nil); err == nil {
 		t.Fatal("empty image must fail locally")
+	}
+}
+func TestSendImageUsesPassiveStartSeqAndQuote(t *testing.T) {
+	p, sender, _ := newImageTestPlatform(t)
+	res, err := sender.SendImage(context.Background(), SendOptions{
+		GroupOpenID: "G1", MsgID: "MSG-IN-2", StartSeq: 1, QuoteMessageID: "REF-IN",
+	}, samplePNG())
+	if err != nil {
+		t.Fatalf("SendImage: %v", err)
+	}
+	if !res.Passive || len(res.MessageIDs) != 1 {
+		t.Fatalf("result = %+v", res)
+	}
+	_, messages := p.snapshot()
+	if len(messages) != 1 {
+		t.Fatalf("messages = %+v", messages)
+	}
+	if messages[0].Body.MsgSeq != 2 {
+		t.Fatalf("msg_seq = %d, want 2 (StartSeq+1)", messages[0].Body.MsgSeq)
+	}
+	if messages[0].Body.MessageRef == nil || messages[0].Body.MessageRef.MessageID != "REF-IN" {
+		t.Fatalf("quote reference missing: %+v", messages[0].Body.MessageRef)
+	}
+}
+
+func TestSendImageExhaustedPassiveWindowDoesNotUpload(t *testing.T) {
+	p, sender, _ := newImageTestPlatform(t)
+	_, err := sender.SendImage(context.Background(), SendOptions{
+		GroupOpenID: "G1", MsgID: "MSG-IN-3", StartSeq: 5,
+	}, samplePNG())
+	if !errors.Is(err, ErrPassiveWindowClosed) {
+		t.Fatalf("error = %v, want ErrPassiveWindowClosed", err)
+	}
+	uploads, messages := p.snapshot()
+	if len(uploads) != 0 || len(messages) != 0 {
+		t.Fatalf("exhausted passive window must not call the platform: uploads=%d messages=%d", len(uploads), len(messages))
+	}
+}
+
+func TestSendImageDuplicateIsTreatedAsDelivered(t *testing.T) {
+	p, sender, _ := newImageTestPlatform(t)
+	p.mu.Lock()
+	p.messageStatus = http.StatusBadRequest
+	p.messageBody = `{"code":40054005,"message":"duplicate msg_seq"}`
+	p.mu.Unlock()
+	res, err := sender.SendImage(context.Background(), SendOptions{
+		GroupOpenID: "G1", MsgID: "MSG-IN-4", StartSeq: 0,
+	}, samplePNG())
+	if err != nil {
+		t.Fatalf("duplicate image must be treated as delivered: %v", err)
+	}
+	if !res.Passive || len(res.MessageIDs) != 1 || res.MessageIDs[0] != "" {
+		t.Fatalf("result = %+v", res)
 	}
 }

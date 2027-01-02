@@ -21,6 +21,10 @@ type TokenStatus struct {
 	LastError        string `json:"last_error"`
 }
 
+// DefaultTokenURL is the platform's unified app access-token endpoint. It is
+// deliberately independent from the REST/sandbox base URL.
+const DefaultTokenURL = "https://bots.qq.com/app/getAppAccessToken"
+
 // TokenManager owns the QQ app access token.
 //
 // The platform returns HTTP 200 even for failures, so success is decided by
@@ -32,21 +36,30 @@ type TokenManager struct {
 	http   *http.Client
 
 	mu        sync.Mutex
+	fetchMu   sync.Mutex
 	token     string
 	expiresAt time.Time
 	refreshes int64
 	lastErr   string
 }
 
-// NewTokenManager builds a token manager for the given API base URL.
+// NewTokenManager builds a token manager for the given API base URL. The
+// historical helper derives the token URL from apiBase; production should use
+// NewTokenManagerWithURL with DefaultTokenURL so sandbox/REST changes cannot
+// break token acquisition.
 func NewTokenManager(appID, secret, apiBase string, hc *http.Client) *TokenManager {
+	return NewTokenManagerWithURL(appID, secret, strings.TrimRight(apiBase, "/")+"/app/getAppAccessToken", hc)
+}
+
+// NewTokenManagerWithURL builds a token manager pointed at an explicit token URL.
+func NewTokenManagerWithURL(appID, secret, tokenURL string, hc *http.Client) *TokenManager {
 	if hc == nil {
 		hc = &http.Client{Timeout: 20 * time.Second}
 	}
 	return &TokenManager{
 		appID:  appID,
 		secret: secret,
-		url:    strings.TrimRight(apiBase, "/") + "/app/getAppAccessToken",
+		url:    tokenURL,
 		http:   hc,
 	}
 }
@@ -54,22 +67,55 @@ func NewTokenManager(appID, secret, apiBase string, hc *http.Client) *TokenManag
 // Token returns a usable token, refreshing it when it is missing or about to
 // expire. Pass force to refresh unconditionally.
 func (t *TokenManager) Token(ctx context.Context, force bool) (string, error) {
+	// Fast path without holding the network lock.
 	t.mu.Lock()
-	defer t.mu.Unlock()
-
 	if !force && t.token != "" && time.Now().Before(t.expiresAt.Add(-60*time.Second)) {
-		return t.token, nil
+		token := t.token
+		t.mu.Unlock()
+		return token, nil
 	}
+	t.mu.Unlock()
+
+	// Serialize refreshes so concurrent requests share one network round trip;
+	// the actual HTTP call happens outside the state mutex. Brief lock waiting
+	// is intentional: token refresh must not pipeline a burst to the platform.
+	t.fetchMu.Lock()
+	defer t.fetchMu.Unlock()
+	t.mu.Lock()
+	if !force && t.token != "" && time.Now().Before(t.expiresAt.Add(-60*time.Second)) {
+		token := t.token
+		t.mu.Unlock()
+		return token, nil
+	}
+	t.mu.Unlock()
+
 	token, ttl, err := t.fetch(ctx)
 	if err != nil {
+		t.mu.Lock()
 		t.lastErr = err.Error()
+		t.mu.Unlock()
 		return "", err
 	}
+	t.mu.Lock()
 	t.token = token
 	t.expiresAt = time.Now().Add(time.Duration(ttl) * time.Second)
 	t.refreshes++
 	t.lastErr = ""
-	return t.token, nil
+	result := t.token
+	t.mu.Unlock()
+	return result, nil
+}
+
+// Invalidate marks a token unusable after the platform rejected it. Only the
+// rejected token is cleared: if another goroutine already refreshed, the fresh
+// token is kept.
+func (t *TokenManager) Invalidate(token string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if token == "" || t.token == token {
+		t.token = ""
+		t.expiresAt = time.Time{}
+	}
 }
 
 // Status reports the current token state for the admin panel.
