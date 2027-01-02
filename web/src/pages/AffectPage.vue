@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import NumberField from '@/components/NumberField.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -592,6 +593,9 @@ const chartData = computed(() => {
         <h2 class="card-title">
           <AppIcon name="sparkles" :size="16" class="text-violet-400" />
           情绪状态
+          <HelpTip
+            text="按内容包积累「心情 / 精力 / 压力 / 熟悉度 / 耐心」5 维数值，并把它作为语气参考注入提示词、轻微调整回复长度与主动性。默认关闭；关闭时现有回复行为零变化。启用按钮会同时写入 affect_enabled=true 与 affect_pack=daily。"
+          />
         </h2>
         <div class="flex flex-wrap items-center gap-2">
           <span class="badge border-violet-500/40 bg-violet-500/10 text-violet-300">
@@ -617,15 +621,8 @@ const chartData = computed(() => {
           </button>
         </div>
       </div>
-      <div class="card-body">
-        <p class="text-sm leading-relaxed text-slate-400">
-          按内容包积累「心情 / 精力 / 压力 / 熟悉度 / 耐心」5 维数值，并把它作为
-          <b class="text-slate-300">语气参考</b>注入提示词、轻微调整回复长度与主动性。
-          默认关闭；关闭时现有回复行为零变化。启用按钮会同时写入
-          <span class="mono">affect_enabled=true</span> 与
-          <span class="mono">affect_pack=daily</span>。
-        </p>
-        <p v-if="configError" class="mt-2 flex items-center gap-2 text-xs text-rose-300">
+      <div v-if="configError" class="card-body pt-0">
+        <p class="alert alert-error">
           <AppIcon name="warning" :size="14" />
           {{ configError }}
         </p>
@@ -640,7 +637,7 @@ const chartData = computed(() => {
           配置
         </h2>
         <span class="text-xs" :class="configDirty ? 'text-amber-300' : 'text-slate-500'">
-          {{ configDirty ? '有改动尚未保存' : '只提交被改动的字段' }}
+          {{ configDirty ? '有改动尚未保存' : '' }}
         </span>
       </div>
       <div class="card-body space-y-4">
@@ -686,9 +683,6 @@ const chartData = computed(() => {
         <p v-if="packsError" class="text-xs text-amber-300">内容包列表获取失败：{{ packsError }}</p>
 
         <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800 pt-3">
-          <span class="mr-auto text-xs text-slate-500">
-            配置走 <span class="mono">PUT /api/config</span>，只发送改动的键。
-          </span>
           <button type="button" class="btn btn-sm" :disabled="!configDirty || configSaving" @click="discardConfig">
             放弃修改
           </button>
@@ -739,7 +733,7 @@ const chartData = computed(() => {
           icon="inbox"
         />
         <p v-else class="text-xs text-slate-500">
-          共 {{ conversations.length }} 个会话有情绪状态；按状态更新时间倒序。
+          共 {{ conversations.length }} 个会话有情绪状态
         </p>
       </div>
     </section>
@@ -825,20 +819,21 @@ const chartData = computed(() => {
               <div
                 v-for="item in behaviorCards"
                 :key="item.label"
-                class="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2"
+                class="tile px-3 py-2.5"
               >
-                <p class="text-xs text-slate-500">{{ item.label }}</p>
-                <p class="text-base font-semibold text-slate-200 tabular-nums">{{ item.value }}</p>
-                <p class="text-[11px] text-slate-600">{{ item.hint }}</p>
+                <p class="flex items-center gap-1.5 text-xs text-slate-500">
+                  {{ item.label }}
+                  <HelpTip :text="item.hint" :label="`${item.label} 说明`" />
+                </p>
+                <p class="mt-0.5 text-lg font-semibold text-slate-200 tabular-nums">{{ item.value }}</p>
               </div>
             </div>
-            <p v-if="behavior?.tone || behavior?.reason" class="field-hint">
+            <p v-if="behavior?.tone || behavior?.reason" class="mt-2.5 text-xs text-slate-400">
               语气：{{ behavior?.tone || '—' }}<span v-if="behavior?.reason"> · {{ behavior.reason }}</span>
             </p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-4">
-            <span class="mr-1 text-xs text-slate-500">操作</span>
             <button
               type="button"
               class="btn btn-sm"
@@ -898,13 +893,14 @@ const chartData = computed(() => {
             <AppIcon name="dashboard" :size="16" class="text-emerald-400" />
             历史曲线
           </h2>
-          <div class="flex overflow-hidden rounded-lg border border-slate-700">
+          <div class="segmented" role="group" aria-label="历史范围">
             <button
               v-for="option in HOUR_OPTIONS"
               :key="option.value"
               type="button"
-              class="cursor-pointer px-3 py-1 text-xs font-medium transition"
-              :class="hours === option.value ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-400 hover:bg-slate-800'"
+              class="segmented-item"
+              :class="hours === option.value ? 'segmented-item-active' : ''"
+              :aria-pressed="hours === option.value"
               @click="setHours(option.value)"
             >
               {{ option.label }}
@@ -932,14 +928,14 @@ const chartData = computed(() => {
                     :x2="CHART.left + chartData.innerW"
                     :y1="tick.y"
                     :y2="tick.y"
-                    stroke="#1e293b"
+                    stroke="#1d2636"
                     stroke-width="1"
                   />
                   <text
                     :x="CHART.left - 6"
                     :y="tick.y + 3"
                     text-anchor="end"
-                    fill="#64748b"
+                    fill="#7385a1"
                     font-size="9"
                   >
                     {{ tick.value }}
@@ -953,7 +949,7 @@ const chartData = computed(() => {
                   :x="tick.x"
                   :y="CHART.height - 8"
                   text-anchor="middle"
-                  fill="#64748b"
+                  fill="#7385a1"
                   font-size="9"
                 >
                   {{ tick.label }}
@@ -983,12 +979,12 @@ const chartData = computed(() => {
       <!-- 注入预览 -->
       <section v-if="enabled" class="card">
         <div class="card-header">
-          <h2 class="card-title">
-            <AppIcon name="sparkles" :size="16" class="text-violet-400" />
-            注入预览
-          </h2>
-          <span class="text-xs text-slate-500">只读；来自 GET /api/affect/state 的 blocks</span>
-        </div>
+        <h2 class="card-title">
+          <AppIcon name="sparkles" :size="16" class="text-violet-400" />
+          注入预览
+          <HelpTip text="只读；来自 GET /api/affect/state 的 blocks。" />
+        </h2>
+      </div>
         <div class="card-body grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div>
             <label class="label" for="affect-block-line">line 档（≤25 tokens）</label>

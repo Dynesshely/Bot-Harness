@@ -260,7 +260,7 @@ describe('JoinPage 话题 status / resumable', () => {
     expect(text).toContain('不要提')
     // 老数据没有 status：按 active 显示，而不是空白徽章
     const legacy = wrapper
-      .findAll('.rounded-lg')
+      .findAll('.tile')
       .find((card) => card.text().includes('没类型的话题'))
     expect(legacy?.text()).toContain('进行中')
 
@@ -275,7 +275,7 @@ describe('JoinPage 话题 status / resumable', () => {
 
   it('dormant 话题按 resumable 显示 可接回 / 不可接回', async () => {
     const wrapper = await mountWithTopics()
-    const cards = wrapper.findAll('.rounded-lg')
+    const cards = wrapper.findAll('.tile')
     const resumable = cards.find((card) => card.text().includes('随手一聊'))
     const stuck = cards.find((card) => card.text().includes('暂歇但接不回'))
     expect(resumable?.text()).toContain('暂歇')
@@ -311,9 +311,10 @@ describe('JoinPage 新增时间参数', () => {
   function numberInput(wrapper: ReturnType<typeof mountPage>, labelText: string) {
     const label = wrapper.findAll('label').find((item) => item.text().includes(labelText))
     expect(label, '找不到字段：' + labelText).toBeTruthy()
-    const input = label?.element.parentElement?.querySelector<HTMLInputElement>(
-      'input[type="number"]',
-    )
+    // 标签现在和「?」说明同处一行（.field-label），数字框在整块字段（.field）里。
+    const input = label?.element
+      .closest('.field')
+      ?.querySelector<HTMLInputElement>('input[type="number"]')
     expect(input, '字段不是数字框：' + labelText).toBeTruthy()
     return input as HTMLInputElement
   }

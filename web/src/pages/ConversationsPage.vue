@@ -312,7 +312,7 @@ const activeFilterCount = computed(
 
       <p
         v-if="error"
-        class="mx-4 mt-4 flex shrink-0 items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200"
+        class="alert alert-error mx-4 mt-4 shrink-0"
       >
         <AppIcon name="warning" :size="15" class="text-rose-400" />
         {{ error }}
@@ -425,7 +425,6 @@ const activeFilterCount = computed(
     <ModalDialog
       :open="mergeOpen"
       title="合并同群会话"
-      subtitle="把同一个群里分散的成员会话合并进该群的共享会话，仅在同一群内进行"
       width="max-w-2xl"
       @close="mergeOpen = false"
     >
@@ -442,7 +441,7 @@ const activeFilterCount = computed(
           <div
             v-for="group in mergeGroups"
             :key="group.group_openid"
-            class="rounded-lg border px-3 py-2"
+            class="rounded-xl border px-3 py-2.5"
             :class="
               mergeTarget?.group_openid === group.group_openid
                 ? 'border-sky-500/60 bg-sky-500/10'

@@ -177,11 +177,11 @@ function subtitleOf(item: Conversation): string {
         <li v-for="item in items" :key="item.id">
           <button
             type="button"
-            class="w-full rounded-lg border px-2.5 py-2 text-left transition-colors"
+            class="w-full rounded-xl border px-2.5 py-2 text-left transition-colors"
             :class="
               item.id === activeId
                 ? 'border-sky-500/50 bg-sky-500/10'
-                : 'border-slate-800 bg-slate-900/40 hover:border-slate-600 hover:bg-slate-800/50'
+                : 'border-slate-800/80 bg-slate-900/40 hover:border-slate-600 hover:bg-slate-800/50'
             "
             :title="item.id"
             @click="open(item)"

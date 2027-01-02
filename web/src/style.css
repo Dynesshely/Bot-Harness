@@ -4,28 +4,74 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --font-sans:
+    'Inter', 'SF Pro Text', system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
   --font-mono:
-    ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+    'JetBrains Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono',
+    monospace;
+
+  /*
+   * 中性色：偏冷的「墨蓝灰」。
+   * 覆盖 Tailwind 默认 slate —— 全站所有 slate-* 工具类自动跟着换，不用逐页改颜色。
+   * 亮度阶梯按对比度校过：500 在卡片底（900）上 ≥ 4.5:1，400 ≥ 5.9:1，600 起只用于描边与禁用态。
+   */
+  --color-slate-50: #f6f8fc;
+  --color-slate-100: #e8eef7;
+  --color-slate-200: #d2dcea;
+  --color-slate-300: #aebcd2;
+  --color-slate-400: #8797b2;
+  --color-slate-500: #7385a1;
+  --color-slate-600: #4d5c76;
+  --color-slate-700: #303c53;
+  --color-slate-800: #1d2636;
+  --color-slate-900: #121926;
+  --color-slate-950: #090d15;
 }
 
 @layer base {
+  :root {
+    color-scheme: dark;
+    /* 表面与描边：组件类只引用这些变量，换肤时改这一处即可。 */
+    --surface-app: #070a11;
+    --surface-sidebar: #0b1019;
+    --surface-card: rgba(18, 25, 38, 0.72);
+    --surface-raised: rgba(22, 31, 48, 0.9);
+    --border-subtle: rgba(148, 163, 184, 0.1);
+    --border-default: rgba(148, 163, 184, 0.16);
+    --border-strong: rgba(148, 163, 184, 0.28);
+    --accent: #38bdf8;
+    --accent-strong: #0ea5e9;
+    --accent-soft: rgba(56, 189, 248, 0.12);
+    --ring: rgba(56, 189, 248, 0.55);
+    --shadow-card:
+      0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 16px 36px -20px rgba(0, 0, 0, 0.8);
+    --shadow-pop: 0 20px 44px -14px rgba(0, 0, 0, 0.75);
+  }
+
   html {
     color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: var(--color-slate-950);
+    background-color: var(--surface-app);
+    /* 顶部与右下各一团极淡的品牌光晕，给纯色底一点纵深；不抢内容。 */
+    background-image:
+      radial-gradient(900px 480px at 12% -8%, rgba(56, 189, 248, 0.08), transparent 70%),
+      radial-gradient(760px 420px at 100% 0%, rgba(139, 92, 246, 0.06), transparent 70%);
+    background-attachment: fixed;
     color: var(--color-slate-200);
-    font-family:
-      'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
-      'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background-color: var(--color-sky-600);
+    background-color: rgba(56, 189, 248, 0.35);
     color: white;
   }
 
@@ -33,103 +79,13 @@
     color: inherit;
     text-decoration: none;
   }
-}
 
-@layer components {
-  .card {
-    @apply rounded-xl border border-slate-800 bg-slate-900/60;
+  /* 统一键盘焦点：所有可聚焦元素都有同一圈光环（输入框另见 .input）。 */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
-  .card-header {
-    @apply flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-3;
-  }
-
-  .card-title {
-    @apply flex items-center gap-2 text-sm font-semibold text-slate-200;
-  }
-
-  .card-body {
-    @apply p-4;
-  }
-
-  .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-200 transition-colors select-none hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50;
-  }
-
-  .btn-primary {
-    @apply border-sky-500 bg-sky-600 text-white hover:bg-sky-500;
-  }
-
-  .btn-danger {
-    @apply border-rose-600 bg-rose-600/90 text-white hover:bg-rose-500;
-  }
-
-  .btn-success {
-    @apply border-emerald-600 bg-emerald-600/90 text-white hover:bg-emerald-500;
-  }
-
-  .btn-ghost {
-    @apply border-transparent bg-transparent text-slate-300 hover:bg-slate-800;
-  }
-
-  .btn-sm {
-    @apply px-2 py-1 text-xs;
-  }
-
-  .input {
-    @apply w-full rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-1.5 text-sm text-slate-100 placeholder-slate-500 transition-colors focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:opacity-60;
-  }
-
-  .label {
-    @apply mb-1 block text-xs font-medium text-slate-400;
-  }
-
-  .badge {
-    @apply inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap;
-  }
-
-  .th {
-    @apply border-b border-slate-800 px-3 py-2 text-left text-xs font-semibold tracking-wide whitespace-nowrap text-slate-400 uppercase;
-  }
-
-  .td {
-    @apply border-b border-slate-800/60 px-3 py-2 align-middle text-sm text-slate-300;
-  }
-
-  .table-wrap {
-    @apply w-full overflow-x-auto;
-  }
-
-  .table-base {
-    @apply w-full border-collapse;
-  }
-
-  .row-hover {
-    @apply transition-colors hover:bg-slate-800/40;
-  }
-
-  .link {
-    @apply cursor-pointer text-sky-400 transition-colors hover:text-sky-300 hover:underline;
-  }
-
-  .mono {
-    @apply font-mono text-xs;
-  }
-
-  .field-hint {
-    @apply mt-1 text-xs text-slate-500;
-  }
-
-  .nav-link {
-    @apply flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-400 transition-colors hover:bg-slate-800/70 hover:text-slate-100;
-  }
-
-  .nav-link-active {
-    @apply bg-sky-500/10 text-sky-300 hover:bg-sky-500/15 hover:text-sky-200;
-  }
-}
-
-@layer base {
   /* 全局自定义滚动条：深色细条，悬停略亮，避免各浏览器默认样式割裂界面 */
   * {
     scrollbar-width: thin;
@@ -168,14 +124,295 @@
 }
 
 @layer components {
-  /*
-   * 填充式页面布局：
+  /* ------------------------------------------------------------------ *
+   * 表面
+   * ------------------------------------------------------------------ */
+  .card,
+  .card-fill {
+    @apply relative rounded-2xl border border-slate-800/90 bg-slate-900/70;
+    box-shadow: var(--shadow-card);
+  }
+
+  .card-header {
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 px-4 py-3 sm:px-5;
+  }
+
+  .card-title {
+    @apply flex items-center gap-2 text-sm font-semibold text-slate-100;
+  }
+
+  .card-body {
+    @apply p-4 sm:p-5;
+  }
+
+  /* 卡片里的次级块（列表项、内嵌面板、提示条）。 */
+  .tile {
+    @apply rounded-xl border border-slate-800/80 bg-slate-950/40;
+  }
+
+  /* 设置页的分区块：比 card 更轻，标题行 + 字段网格。 */
+  .section {
+    @apply rounded-2xl border border-slate-800/90 bg-slate-900/55 p-4 sm:p-5;
+  }
+
+  /* 折叠式分区（标题行自己带内边距），内容区再各自留白。 */
+  .section-flush {
+    @apply p-0;
+  }
+
+  .section-head {
+    @apply mb-4 flex flex-wrap items-center justify-between gap-2;
+  }
+
+  .section-title {
+    @apply flex items-center gap-2 text-sm font-semibold text-slate-100;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 按钮
+   * ------------------------------------------------------------------ */
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-800/80 px-3 py-1.5 text-sm font-medium text-slate-200 transition-all duration-150 select-none hover:border-slate-600 hover:bg-slate-700/70 hover:text-slate-100 active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* 主操作：高亮青色实心 + 深色字（对比度 9:1），带一圈柔光。 */
+  .btn-primary {
+    @apply border-sky-400 bg-sky-400 text-slate-950 hover:border-sky-300 hover:bg-sky-300 hover:text-slate-950;
+    box-shadow: 0 10px 26px -12px rgba(56, 189, 248, 0.65);
+  }
+
+  /* 禁用态回到中性灰：比「主色半透明」更容易一眼看出不可点。 */
+  .btn-primary:disabled {
+    @apply border-slate-700/80 bg-slate-800/80 text-slate-500;
+    box-shadow: none;
+  }
+
+  .btn-danger {
+    @apply border-rose-500/60 bg-rose-500/15 text-rose-200 hover:border-rose-400 hover:bg-rose-500/25 hover:text-rose-100;
+  }
+
+  .btn-success {
+    @apply border-emerald-500/60 bg-emerald-500/15 text-emerald-200 hover:border-emerald-400 hover:bg-emerald-500/25 hover:text-emerald-100;
+  }
+
+  .btn-ghost {
+    @apply border-transparent bg-transparent text-slate-300 hover:bg-slate-800/70 hover:text-slate-100;
+  }
+
+  .btn-sm {
+    @apply px-2 py-1 text-xs;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 表单
+   * ------------------------------------------------------------------ */
+  .input {
+    @apply w-full rounded-lg border border-slate-700/80 bg-slate-950/70 px-3 py-1.5 text-sm text-slate-100 placeholder-slate-500 transition-colors duration-150 hover:border-slate-600 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .input:focus-visible {
+    border-color: var(--accent);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+  }
+
+  .label {
+    @apply mb-1 block text-xs font-medium text-slate-400;
+  }
+
+  /* 标签行：标签 + 右侧「?」说明 + 可选的计数 / 状态小字。 */
+  .field-label {
+    @apply mb-1.5 flex items-center gap-1.5;
+  }
+
+  .field-label > .label {
+    @apply mb-0;
+  }
+
+  .field-meta {
+    @apply ml-auto shrink-0 text-[11px] text-slate-500 tabular-nums;
+  }
+
+  /* 开关：真实 checkbox 藏在视觉层下面（sr-only），键盘与读屏操作的仍是它。 */
+  .switch-track {
+    @apply relative h-5 w-9 shrink-0 rounded-full bg-slate-700 transition-colors duration-150;
+  }
+
+  .switch-thumb {
+    @apply absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150;
+  }
+
+  .peer:checked + .switch-track {
+    @apply bg-sky-500;
+  }
+
+  .peer:checked + .switch-track .switch-thumb {
+    transform: translateX(1rem);
+  }
+
+  .peer:focus-visible + .switch-track {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .peer:disabled + .switch-track {
+    @apply opacity-60;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 徽章 / 提示条 / 键值行 / 分段开关
+   * ------------------------------------------------------------------ */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+
+  .alert {
+    @apply flex items-start gap-2 rounded-lg border px-3 py-2 text-xs;
+  }
+
+  .alert-error {
+    @apply border-rose-500/40 bg-rose-950/40 text-rose-200;
+  }
+
+  .alert-warn {
+    @apply border-amber-500/40 bg-amber-950/30 text-amber-200;
+  }
+
+  .alert-info {
+    @apply border-sky-500/40 bg-sky-950/30 text-sky-200;
+  }
+
+  .kv {
+    @apply flex items-center justify-between gap-3 border-b border-slate-800/60 py-1.5 text-sm last:border-b-0;
+  }
+
+  .kv-label {
+    @apply shrink-0 text-slate-500;
+  }
+
+  .kv-value {
+    @apply min-w-0 truncate text-right text-slate-200;
+  }
+
+  .segmented {
+    @apply inline-flex overflow-hidden rounded-lg border border-slate-700/80 bg-slate-900/70 p-0.5;
+  }
+
+  .segmented-item {
+    @apply cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium text-slate-400 transition-colors hover:text-slate-200;
+  }
+
+  .segmented-item-active {
+    @apply bg-sky-500/20 text-sky-200;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 表格
+   * ------------------------------------------------------------------ */
+  .table-wrap {
+    @apply w-full overflow-x-auto;
+  }
+
+  .table-base {
+    @apply w-full border-collapse text-left;
+  }
+
+  .table-base thead th,
+  .th {
+    @apply border-b border-slate-800 bg-slate-900/90 px-3 py-2.5 text-left text-xs font-semibold tracking-wide whitespace-nowrap text-slate-400;
+  }
+
+  .table-base tbody td,
+  .td {
+    @apply border-b border-slate-800/60 px-3 py-2.5 align-middle text-sm text-slate-300;
+  }
+
+  .table-base tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .row-hover {
+    @apply transition-colors hover:bg-slate-800/40;
+  }
+
+  .sticky-head thead th {
+    @apply sticky top-0 z-10 bg-slate-900/95 backdrop-blur;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 文本 / 链接
+   * ------------------------------------------------------------------ */
+  .link {
+    @apply cursor-pointer text-sky-400 transition-colors hover:text-sky-300 hover:underline;
+  }
+
+  .mono {
+    @apply font-mono text-xs;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 导航
+   * ------------------------------------------------------------------ */
+  .nav-link {
+    @apply relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-400 transition-colors duration-150 hover:bg-slate-800/60 hover:text-slate-100;
+  }
+
+  .nav-link-active {
+    @apply bg-sky-500/10 text-sky-300 hover:bg-sky-500/15 hover:text-sky-200;
+  }
+
+  /* 选中项左侧的竖条：与背景色一起淡入。 */
+  .nav-link-active::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: -0.5rem;
+    height: 1.25rem;
+    width: 3px;
+    border-radius: 9999px;
+    background: var(--accent);
+    transform: translateY(-50%);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+  }
+
+  .nav-group-label {
+    @apply px-3 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-slate-500;
+  }
+
+  /* 设置页二级导航的 tab。 */
+  .settings-tab {
+    @apply flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-slate-400 transition-colors hover:bg-slate-800/70 hover:text-slate-200;
+  }
+
+  .settings-tab-active {
+    @apply bg-sky-500/15 text-sky-200 hover:bg-sky-500/20 hover:text-sky-100;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 圆圈问号说明（HelpTip）
+   * ------------------------------------------------------------------ */
+  .help-tip {
+    @apply relative inline-flex shrink-0 align-middle;
+  }
+
+  .help-tip-trigger {
+    @apply inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:text-sky-300 focus-visible:text-sky-300;
+  }
+
+  .help-tip-bubble {
+    @apply pointer-events-none fixed z-[120] rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs leading-relaxed text-slate-200;
+    box-shadow: var(--shadow-pop);
+    white-space: pre-line;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 填充式页面布局
    *   .page-fill  页面根节点撑满内容区，自身不滚动
    *   .card-fill  需要内部滚动的卡片（纵向 flex，占满剩余高度）
    *   .scroll-y   真正的滚动容器（配合 flex-1 + min-h-0）
    *   .sticky-head 滚动表格的表头吸顶
    * 这样「板块区域」固定不动，只有列表内部滚动，页面整体不出现滚动条。
-   */
+   * ------------------------------------------------------------------ */
   .page-fill {
     @apply flex h-full min-h-0 flex-col gap-4 overflow-hidden;
   }
@@ -186,10 +423,6 @@
 
   .scroll-y {
     @apply min-h-0 flex-1 overflow-y-auto;
-  }
-
-  .sticky-head thead th {
-    @apply sticky top-0 z-10 bg-slate-900;
   }
 }
 
@@ -220,6 +453,11 @@
   .pulse-dot {
     animation: pulse-dot 1.8s ease-in-out infinite;
   }
+
+  /* 路由切换时页面根节点轻微上浮淡入；只跑一次，不做持续动效。 */
+  .page-enter > * {
+    animation: page-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
 }
 
 @keyframes pulse-dot {
@@ -229,5 +467,26 @@
   }
   50% {
     opacity: 0.35;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

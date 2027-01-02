@@ -159,14 +159,14 @@ function onMove(event: MouseEvent) {
             :x2="PAD.left + innerW"
             :y1="tick.y"
             :y2="tick.y"
-            stroke="#1e293b"
+            stroke="#1d2636"
             stroke-width="1"
           />
           <text
             :x="PAD.left - 8"
             :y="tick.y + 4"
             text-anchor="end"
-            fill="#64748b"
+            fill="#7385a1"
             font-size="10"
             class="tabular-nums"
           >
@@ -183,7 +183,7 @@ function onMove(event: MouseEvent) {
           :x="tick.x"
           :y="chartHeight - 10"
           text-anchor="middle"
-          fill="#64748b"
+          fill="#7385a1"
           font-size="10"
         >
           {{ tick.label }}
@@ -253,7 +253,7 @@ function onMove(event: MouseEvent) {
 
     <div
       v-if="hasData && hovered"
-      class="pointer-events-none absolute top-2 z-10 w-48 -translate-x-1/2 rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-2 text-xs shadow-xl"
+      class="pointer-events-none absolute top-2 z-10 w-48 -translate-x-1/2 rounded-xl border border-slate-700 bg-slate-900/95 px-3 py-2 text-xs shadow-xl backdrop-blur"
       :style="{ left: `${tooltipLeft}px` }"
     >
       <p class="mb-1 font-medium text-slate-200">{{ formatShortDateTime(hovered.ts) }}</p>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useId } from 'vue'
+import HelpTip from './HelpTip.vue'
+
 withDefaults(
   defineProps<{
     modelValue: number | null
@@ -15,6 +18,10 @@ withDefaults(
 
 const emit = defineEmits<{ 'update:modelValue': [value: number | null] }>()
 
+const uid = useId()
+// useId 只在同一个应用实例内唯一，单测里各挂一个 app 会撞 id；补一段随机后缀。
+const inputId = `field-${uid}-${Math.random().toString(36).slice(2, 8)}`
+
 function onInput(event: Event) {
   const raw = (event.target as HTMLInputElement).value.trim()
   if (raw === '') {
@@ -27,9 +34,13 @@ function onInput(event: Event) {
 </script>
 
 <template>
-  <div>
-    <label class="label">{{ label }}</label>
+  <div class="field">
+    <div class="field-label">
+      <label class="label" :for="inputId">{{ label }}</label>
+      <HelpTip :text="hint" :label="`${label} 说明`" />
+    </div>
     <input
+      :id="inputId"
       class="input tabular-nums"
       :class="disabled ? 'cursor-not-allowed opacity-60' : ''"
       type="number"
@@ -41,6 +52,5 @@ function onInput(event: Event) {
       :disabled="disabled"
       @input="onInput"
     />
-    <p v-if="hint" class="field-hint">{{ hint }}</p>
   </div>
 </template>

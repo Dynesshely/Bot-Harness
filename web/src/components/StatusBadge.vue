@@ -13,7 +13,11 @@ const klass = computed(() => TONE_CLASS[props.info.tone as Tone] ?? TONE_CLASS.s
 
 <template>
   <span class="badge" :class="klass">
-    <span v-if="dot" class="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
+    <span
+      v-if="dot"
+      class="h-1.5 w-1.5 rounded-full bg-current"
+      :class="info.tone === 'emerald' ? 'pulse-dot' : 'opacity-80'"
+    />
     {{ info.label }}
   </span>
 </template>

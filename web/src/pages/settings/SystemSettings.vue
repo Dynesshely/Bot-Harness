@@ -2,6 +2,7 @@
 import { useConfig } from '@/composables/configContext'
 import { formatMs, formatNumber } from '@/utils/format'
 import AppIcon from '@/components/AppIcon.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import TextField from '@/components/TextField.vue'
@@ -17,9 +18,9 @@ const { config, readonlyEntries, actionLoading, resetConfigOpen, aiOpen, closeTe
         <h2 class="card-title">
           <AppIcon name="lock" :size="16" class="text-slate-400" />
           只读配置
+          <HelpTip text="启动期信息（存储引擎 / 连接 / 版本），不能在后台修改。" />
         </h2>
-        <span class="text-xs text-slate-500">
-          启动期信息（存储引擎 / 连接 / 版本）·
+        <span class="badge border-slate-700/80 bg-slate-800/60 text-slate-300">
           数据库覆盖 <span class="mono">{{ config?.source?.overrides_from_db ?? 0 }}</span> 项
         </span>
       </div>
@@ -27,10 +28,10 @@ const { config, readonlyEntries, actionLoading, resetConfigOpen, aiOpen, closeTe
         <div
           v-for="entry in readonlyEntries"
           :key="entry.key"
-          class="flex items-center justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm"
+          class="kv"
         >
-          <span class="text-slate-500" :title="entry.key">{{ entry.label }}</span>
-          <span class="mono truncate text-slate-300">{{ entry.value }}</span>
+          <span class="kv-label" :title="entry.key">{{ entry.label }}</span>
+          <span class="kv-value mono">{{ entry.value }}</span>
         </div>
         <p v-if="readonlyEntries.length === 0" class="text-sm text-slate-500">暂无只读配置</p>
       </div>
@@ -41,8 +42,10 @@ const { config, readonlyEntries, actionLoading, resetConfigOpen, aiOpen, closeTe
         <h2 class="card-title">
           <AppIcon name="bolt" :size="16" class="text-sky-400" />
           运维动作
+          <HelpTip
+            text="直接作用于运行中的机器人。「重置配置覆盖」会清空数据库 settings 表中的覆盖项，回到内置默认值；模型端点与 API Key 没有内置默认值，重置后会变成「未配置」，需要重新填写。"
+          />
         </h2>
-        <span class="text-xs text-slate-500">直接作用于运行中的机器人</span>
       </div>
       <div class="card-body grid grid-cols-1 gap-4 lg:grid-cols-2">
         <!-- 基础动作 -->
@@ -76,22 +79,17 @@ const { config, readonlyEntries, actionLoading, resetConfigOpen, aiOpen, closeTe
               重置配置覆盖
             </button>
           </div>
-          <p class="field-hint">
-            「重置配置覆盖」会清空数据库 settings 表中的覆盖项，回到<span class="mono">内置默认值</span>。
-            <strong class="text-amber-400/90">注意</strong>：模型端点与 API Key 没有内置默认值，
-            重置后会变成「未配置」，需要重新填写。
-          </p>
           <div class="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3">
             <button type="button" class="btn" @click="openTestAi">
               <AppIcon name="cpu" :size="15" />
               测试 AI
             </button>
-            <span class="text-xs text-slate-500">一次性调用模型，返回文本与耗时</span>
+            <HelpTip text="一次性调用模型，返回文本与耗时。" />
           </div>
         </div>
 
         <!-- 测试发送 -->
-        <div class="space-y-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+        <div class="tile space-y-2 p-3">
           <div class="flex items-center gap-2">
             <AppIcon name="send" :size="15" class="text-sky-400" />
             <span class="text-sm font-medium text-slate-200">测试发送群消息</span>
@@ -140,12 +138,10 @@ const { config, readonlyEntries, actionLoading, resetConfigOpen, aiOpen, closeTe
         <h2 class="card-title">
           <AppIcon name="logout" :size="16" class="text-slate-400" />
           当前会话
+          <HelpTip text="退出后需要重新输入 Admin Token 才能访问管理后台。" />
         </h2>
       </div>
-      <div class="card-body flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-slate-400">
-          退出后需要重新输入 Admin Token 才能访问管理后台。
-        </p>
+      <div class="card-body flex flex-wrap items-center justify-end gap-3">
         <button type="button" class="btn btn-danger" :disabled="loggingOut" @click="onLogout">
           <AppIcon name="logout" :size="15" />
           退出登录
@@ -156,7 +152,6 @@ const { config, readonlyEntries, actionLoading, resetConfigOpen, aiOpen, closeTe
     <ModalDialog
       :open="aiOpen"
       title="测试 AI 调用"
-      subtitle="POST /api/actions/test-ai"
       width="max-w-2xl"
       @close="closeTestAi()"
     >

@@ -66,7 +66,6 @@ function statusClass(status: string) {
         <EmptyState
           v-else-if="!items.length && !loading"
           title="还没有工具调用"
-          description="模型真正调用工具时，这里会出现每次调用的工具名、参数、耗时与结果大小。"
         />
 
         <div v-else class="table-wrap scroll-y sticky-head">

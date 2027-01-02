@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import { commitmentsApi, proactiveApi, tasksApi, toMessage } from '@/api'
 import type { CommitmentItem, ProactiveOverview, TaskItem } from '@/api/types'
@@ -129,12 +130,22 @@ function destination(t: TaskItem) {
         <h2 class="card-title">
           <AppIcon name="bolt" :size="16" class="text-amber-400" />
           自发主动状态
+          <HelpTip text="按群 opt-in、默认关闭：只有同时满足额度、静默时段、最小间隔与「最近 30 分钟有人说话」才会开口。" />
         </h2>
-        <span class="text-xs text-slate-500">
-          全局 {{ proactive.level }} · 每 {{ proactive.ratio }} 条人类消息换 1 点（最多 {{ proactive.max_credits }} 点）
-          · 静默 {{ proactive.quiet_hours[0] }}:00–{{ proactive.quiet_hours[1] }}:00
-          · 间隔 ≥ {{ proactive.min_interval_minutes }} 分钟
-        </span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="badge border-slate-700/80 bg-slate-800/60 text-slate-300">
+            档位 {{ proactive.level }}
+          </span>
+          <span class="badge border-slate-700/80 bg-slate-800/60 text-slate-400">
+            每 {{ proactive.ratio }} 条换 1 点 · 上限 {{ proactive.max_credits }}
+          </span>
+          <span class="badge border-slate-700/80 bg-slate-800/60 text-slate-400">
+            静默 {{ proactive.quiet_hours[0] }}:00–{{ proactive.quiet_hours[1] }}:00
+          </span>
+          <span class="badge border-slate-700/80 bg-slate-800/60 text-slate-400">
+            间隔 ≥ {{ proactive.min_interval_minutes }} 分钟
+          </span>
+        </div>
       </div>
       <div class="card-body">
         <p v-if="!proactive.items.length" class="text-sm text-slate-500">
@@ -166,6 +177,9 @@ function destination(t: TaskItem) {
         <h2 class="card-title">
           <AppIcon name="chatAlt" :size="16" class="text-amber-400" />
           承诺追问
+          <HelpTip
+            text="提醒发出后用户没有回应时，模型会按常识判断何时再追问，直到用户说完成 / 延后 / 取消。这里列出全部承诺（含已完成 / 已取消的历史行）；追问节奏与每人上限在「设置 → 回复与人味 → 承诺追问」里调整。"
+          />
         </h2>
         <div class="flex items-center gap-2">
           <span class="text-xs text-slate-500">共 {{ commitments.length }} 条</span>
@@ -182,19 +196,12 @@ function destination(t: TaskItem) {
       </div>
 
       <div class="card-body space-y-3">
-        <p class="text-xs text-slate-500">
-          提醒发出后用户没有回应时，模型会按常识判断何时再追问，直到用户说完成 / 延后 / 取消。
-          这里列出全部承诺（含已完成 / 已取消的历史行）；追问节奏与每人上限在
-          「设置 → 回复与人味 → 承诺追问」里调整。
-        </p>
-
         <p v-if="commitmentsError" class="text-sm text-rose-400">
           读取承诺失败：{{ commitmentsError }}
         </p>
         <EmptyState
           v-else-if="!commitments.length && !commitmentsLoading"
           title="还没有承诺记录"
-          description="当提醒发出后用户没有回应、并且模型决定稍后再问时，这里会出现记录。"
         />
 
         <div v-else class="table-wrap scroll-y sticky-head">
@@ -244,6 +251,9 @@ function destination(t: TaskItem) {
         <h2 class="card-title">
           <AppIcon name="clock" :size="16" class="text-sky-400" />
           定时任务
+          <HelpTip
+            text="这些是用户明确要求、由机器人到点主动发出的提醒。停机超过 10 分钟的提醒会被标记失败而不是补发，避免「一觉醒来收到十条昨天的提醒」。每个提醒只对发起人可见、可取消 —— 同一个群里的人互相看不到彼此的提醒。"
+          />
         </h2>
         <div class="flex items-center gap-2">
           <div class="w-40">
@@ -264,17 +274,10 @@ function destination(t: TaskItem) {
       </div>
 
       <div class="card-body space-y-3">
-        <p class="text-xs text-slate-500">
-          这些是用户明确要求、由机器人到点主动发出的提醒。停机超过 10 分钟的提醒会被标记失败而不是补发，
-          避免「一觉醒来收到十条昨天的提醒」。每个提醒只对<b>发起人</b>可见、可取消——
-          同一个群里的人互相看不到彼此的提醒。
-        </p>
-
         <p v-if="error" class="text-sm text-rose-400">{{ error }}</p>
         <EmptyState
           v-else-if="!items.length && !loading"
           title="还没有定时任务"
-          description="群里有人说「30 分钟后提醒我…」且模型调用了 schedule_task 时，这里会出现记录。"
         />
 
         <div v-else class="table-wrap scroll-y sticky-head">

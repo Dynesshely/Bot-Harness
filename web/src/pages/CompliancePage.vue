@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import { complianceApi, toMessage } from '@/api'
 import type { ComplianceTarget } from '@/api'
 import { can } from '@/stores/auth'
@@ -99,17 +100,20 @@ async function doDelete() {
 <template>
   <div class="space-y-4">
     <section class="card p-4">
-      <h2 class="text-sm font-semibold text-slate-100">数据合规</h2>
-      <p class="mt-1 text-xs text-slate-500">
-        按主体导出或永久删除对话、记录、记忆、任务、身份等数据；导出不会包含媒体二进制，可凭 media_id 通过媒体接口获取。删除操作会写入管理审计日志。
-      </p>
-      <div class="mt-3 flex flex-wrap gap-2">
+      <h2 class="section-title">
+        数据合规
+        <HelpTip
+          text="按主体导出或永久删除对话、记录、记忆、任务、身份等数据；导出不会包含媒体二进制，可凭 media_id 通过媒体接口获取。删除操作会写入管理审计日志。"
+        />
+      </h2>
+      <div class="segmented mt-3" role="group" aria-label="导出 / 删除范围">
         <button
           v-for="m in MODES"
           :key="m.value"
           type="button"
-          class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs transition"
-          :class="mode === m.value ? 'bg-slate-800 text-slate-100' : 'bg-slate-900/60 text-slate-400 hover:text-slate-200'"
+          class="segmented-item px-3 py-1.5"
+          :class="mode === m.value ? 'segmented-item-active' : ''"
+          :aria-pressed="mode === m.value"
           @click="mode = m.value; onModeChange()"
         >
           {{ m.label }}
@@ -117,7 +121,10 @@ async function doDelete() {
       </div>
       <div class="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
         <div>
-          <label class="label" for="compliance-value">{{ MODES.find((m) => m.value === mode)?.label }} 标识</label>
+          <div class="field-label">
+            <label class="label" for="compliance-value">{{ MODES.find((m) => m.value === mode)?.label }} 标识</label>
+            <HelpTip :text="MODES.find((m) => m.value === mode)?.hint || ''" label="标识说明" />
+          </div>
           <input
             id="compliance-value"
             v-model="value"
@@ -126,7 +133,6 @@ async function doDelete() {
             spellcheck="false"
             autocomplete="off"
           />
-          <p class="field-hint">{{ MODES.find((m) => m.value === mode)?.hint }}</p>
         </div>
         <div class="flex items-end">
           <button type="button" class="btn btn-primary" :disabled="!canSubmit || exporting" @click="doExport">
@@ -134,17 +140,17 @@ async function doDelete() {
           </button>
         </div>
       </div>
-      <p v-if="!canExport" class="mt-2 text-xs text-amber-300">当前账号没有 data.export 权限。</p>
+      <p v-if="!canExport" class="alert alert-warn mt-2">当前账号没有 data.export 权限。</p>
     </section>
 
-    <div v-if="error" class="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+    <div v-if="error" class="alert alert-error">
       <AppIcon name="warning" :size="15" class="mt-0.5 shrink-0 text-rose-400" />
       <span>{{ error }}</span>
     </div>
 
     <section v-if="exported" class="card overflow-hidden">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
-        <h3 class="text-sm font-semibold text-slate-100">导出结果</h3>
+      <div class="card-header">
+        <h3 class="card-title">导出结果</h3>
         <button type="button" class="btn btn-sm" @click="downloadExport">
           <AppIcon name="copy" :size="14" />
           下载 JSON
@@ -154,11 +160,13 @@ async function doDelete() {
     </section>
 
     <section class="card border-rose-500/30 p-4">
-      <h2 class="text-sm font-semibold text-rose-200">删除主体数据</h2>
-      <p class="mt-1 text-xs text-slate-500">
-        此操作在当前事务内删除所有匹配行并立即清理未引用媒体，不可恢复。为防误操作，请输入上方标识原文确认。
-      </p>
-      <div v-if="!canDelete" class="mt-2 text-xs text-amber-300">当前账号没有 data.delete 权限。</div>
+      <h2 class="section-title text-rose-200">
+        删除主体数据
+        <HelpTip
+          text="此操作在当前事务内删除所有匹配行并立即清理未引用媒体，不可恢复。为防误操作，请输入上方标识原文确认。"
+        />
+      </h2>
+      <div v-if="!canDelete" class="alert alert-warn mt-2">当前账号没有 data.delete 权限。</div>
       <div v-else class="mt-3 flex flex-wrap items-end gap-3">
         <div class="min-w-60 flex-1">
           <label class="label" for="compliance-confirm">输入标识原文确认</label>

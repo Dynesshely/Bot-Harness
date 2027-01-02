@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import StatCard from '@/components/StatCard.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import TimeSeriesChart from '@/components/TimeSeriesChart.vue'
@@ -372,70 +373,70 @@ function refreshAll() {
       </div>
       <div class="card-body grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">版本</span>
-          <span class="text-slate-200">{{ status.data?.version ?? '—' }}</span>
+          <span class="kv-label">版本</span>
+          <span class="kv-value">{{ status.data?.version ?? '—' }}</span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">启动时间</span>
-          <span class="text-slate-200">{{ formatDateTime(status.data?.started_at) }}</span>
+          <span class="kv-label">启动时间</span>
+          <span class="kv-value">{{ formatDateTime(status.data?.started_at) }}</span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">运行时长</span>
-          <span class="text-slate-200">{{ formatDuration(status.data?.uptime_seconds) }}</span>
+          <span class="kv-label">运行时长</span>
+          <span class="kv-value">{{ formatDuration(status.data?.uptime_seconds) }}</span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">传输方式</span>
-          <span class="text-slate-200">{{ status.data?.transport ?? '—' }}</span>
+          <span class="kv-label">传输方式</span>
+          <span class="kv-value">{{ status.data?.transport ?? '—' }}</span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">WS 会话</span>
-          <span class="mono text-slate-200" :title="ws?.session_id ?? ''">
+          <span class="kv-label">WS 会话</span>
+          <span class="kv-value mono" :title="ws?.session_id ?? ''">
             {{ shortId(ws?.session_id, 8, 6) }}
           </span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">最后事件</span>
-          <span class="text-slate-200">{{ formatRelative(ws?.last_event_at) }}</span>
+          <span class="kv-label">最后事件</span>
+          <span class="kv-value">{{ formatRelative(ws?.last_event_at) }}</span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">AppID</span>
-          <span class="mono text-slate-200">{{ qq?.app_id_masked ?? '—' }}</span>
+          <span class="kv-label">AppID</span>
+          <span class="kv-value mono">{{ qq?.app_id_masked ?? '—' }}</span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">沙箱环境</span>
-          <span class="text-slate-200">{{ qq?.sandbox ? '是' : '否' }}</span>
+          <span class="kv-label">沙箱环境</span>
+          <span class="kv-value">{{ qq?.sandbox ? '是' : '否' }}</span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">Webhook</span>
-          <span class="text-slate-200">
+          <span class="kv-label">Webhook</span>
+          <span class="kv-value">
             {{ webhook?.enabled ? `已启用（${webhook?.path ?? '-'}）` : '未启用' }}
           </span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">AI 并发</span>
-          <span class="text-slate-200">
+          <span class="kv-label">AI 并发</span>
+          <span class="kv-value tabular-nums">
             {{ formatNumber(ai?.in_flight) }} / {{ formatNumber(ai?.max_concurrent) }}
           </span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">AI 请求 / 错误</span>
-          <span class="text-slate-200">
+          <span class="kv-label">AI 请求 / 错误</span>
+          <span class="kv-value tabular-nums">
             {{ formatNumber(ai?.requests_total) }} / {{ formatNumber(ai?.errors_total) }}
           </span>
         </div>
         <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-          <span class="text-slate-500">平均耗时</span>
-          <span class="text-slate-200">{{ formatMs(ai?.avg_latency_ms) }}</span>
+          <span class="kv-label">平均耗时</span>
+          <span class="kv-value tabular-nums">{{ formatMs(ai?.avg_latency_ms) }}</span>
         </div>
-        <div v-if="ws?.last_error" class="sm:col-span-2 xl:col-span-3">
-          <p class="text-xs text-rose-300">WS 最近错误：{{ ws.last_error }}</p>
-        </div>
-        <div v-if="ai?.last_error" class="sm:col-span-2 xl:col-span-3">
-          <p class="text-xs text-rose-300">AI 最近错误：{{ ai.last_error }}</p>
-        </div>
-        <div v-if="qq?.last_token_error" class="sm:col-span-2 xl:col-span-3">
-          <p class="text-xs text-amber-300">Token 最近错误：{{ qq.last_token_error }}</p>
-        </div>
+        <p v-if="ws?.last_error" class="alert alert-error sm:col-span-2 xl:col-span-3">
+          WS 最近错误：{{ ws.last_error }}
+        </p>
+        <p v-if="ai?.last_error" class="alert alert-error sm:col-span-2 xl:col-span-3">
+          AI 最近错误：{{ ai.last_error }}
+        </p>
+        <p v-if="qq?.last_token_error" class="alert alert-warn sm:col-span-2 xl:col-span-3">
+          Token 最近错误：{{ qq.last_token_error }}
+        </p>
       </div>
     </section>
 
@@ -447,20 +448,21 @@ function refreshAll() {
           消息统计
         </h2>
         <div class="flex flex-wrap items-center gap-2">
-          <span v-if="stats?.bucket" class="text-xs text-slate-500">
-            聚合粒度 {{ stats.bucket }}
+          <span v-if="stats?.bucket" class="badge border-slate-700/80 bg-slate-800/60 text-slate-400">
+            粒度 {{ stats.bucket }}
           </span>
-          <div class="flex overflow-hidden rounded-lg border border-slate-700">
+          <div class="segmented" role="group" aria-label="统计范围">
             <button
               v-for="range in RANGES"
               :key="range"
               type="button"
-              class="cursor-pointer px-3 py-1 text-xs font-medium transition"
+              class="segmented-item"
               :class="
                 statsRange === range
-                  ? 'bg-sky-600 text-white'
-                  : 'bg-slate-900 text-slate-400 hover:bg-slate-800'
+                  ? 'segmented-item-active'
+                  : ''
               "
+              :aria-pressed="statsRange === range"
               @click="statsRange = range"
             >
               {{ range }}
@@ -472,40 +474,40 @@ function refreshAll() {
       <div class="card-body space-y-4">
         <p
           v-if="statsError"
-          class="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200"
+          class="alert alert-error"
         >
           <AppIcon name="warning" :size="15" class="text-rose-400" />
           {{ statsError }}
         </p>
 
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <div class="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2">
+          <div class="tile px-3 py-2">
             <p class="text-xs text-slate-500">接收</p>
-            <p class="text-base font-semibold text-sky-300 tabular-nums">
+            <p class="mt-0.5 text-lg font-semibold text-sky-300 tabular-nums">
               {{ formatNumber(totals?.in) }}
             </p>
           </div>
-          <div class="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2">
+          <div class="tile px-3 py-2">
             <p class="text-xs text-slate-500">发送</p>
-            <p class="text-base font-semibold text-emerald-300 tabular-nums">
+            <p class="mt-0.5 text-lg font-semibold text-emerald-300 tabular-nums">
               {{ formatNumber(totals?.out) }}
             </p>
           </div>
-          <div class="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2">
+          <div class="tile px-3 py-2">
             <p class="text-xs text-slate-500">错误</p>
-            <p class="text-base font-semibold text-rose-300 tabular-nums">
+            <p class="mt-0.5 text-lg font-semibold text-rose-300 tabular-nums">
               {{ formatNumber(totals?.errors) }}
             </p>
           </div>
-          <div class="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2">
+          <div class="tile px-3 py-2">
             <p class="text-xs text-slate-500">平均耗时</p>
-            <p class="text-base font-semibold text-slate-200 tabular-nums">
+            <p class="mt-0.5 text-lg font-semibold text-slate-200 tabular-nums">
               {{ formatMs(totals?.avg_latency_ms) }}
             </p>
           </div>
-          <div class="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2">
+          <div class="tile px-3 py-2">
             <p class="text-xs text-slate-500">tokens</p>
-            <p class="text-base font-semibold text-slate-200 tabular-nums">
+            <p class="mt-0.5 text-lg font-semibold text-slate-200 tabular-nums">
               {{ formatNumber(totals?.tokens) }}
             </p>
           </div>
@@ -558,9 +560,7 @@ function refreshAll() {
         <h2 class="card-title">
           <AppIcon name="inbox" :size="16" class="text-sky-400" />
           实时事件流
-          <span class="text-xs font-normal text-slate-500">
-            （最多保留最近 {{ MAX_EVENTS }} 条）
-          </span>
+          <HelpTip :text="`最多保留最近 ${MAX_EVENTS} 条事件；暂停期间到达的事件会被丢弃并计数。`" />
         </h2>
         <div class="flex flex-wrap items-center gap-2">
           <StatusBadge :info="sseBadge" dot />
@@ -601,7 +601,7 @@ function refreshAll() {
 
         <div
           v-if="filteredEvents.length === 0"
-          class="rounded-lg border border-dashed border-slate-800 px-4 py-10 text-center text-sm text-slate-500"
+          class="rounded-xl border border-dashed border-slate-800 px-4 py-10 text-center text-sm text-slate-500"
         >
           {{ events.length === 0 ? '等待事件推送…' : '该分类暂无事件' }}
         </div>
@@ -610,7 +610,7 @@ function refreshAll() {
           <li
             v-for="item in filteredEvents"
             :key="item.uid"
-            class="rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2"
+            class="tile px-3 py-2"
           >
             <div class="flex flex-wrap items-center gap-2 text-sm">
               <StatusBadge :info="sseEventBadge(item.event)" />

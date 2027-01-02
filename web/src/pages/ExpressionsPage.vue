@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import { conversationsApi, expressionsApi, groupsApi, isAbortError, toMessage } from '@/api'
@@ -341,8 +342,8 @@ async function add() {
         <h2 class="card-title">
           <AppIcon name="plus" :size="16" class="text-emerald-400" />
           新增表达
+          <HelpTip text="同一群 + 同一情境 + 同一说法已存在时返回已有行。" />
         </h2>
-        <span class="text-xs text-slate-500">同一群 + 同一情境 + 同一说法已存在时返回已有行</span>
       </div>
       <div class="card-body grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SelectMenu
@@ -353,7 +354,10 @@ async function add() {
           hint="留空 = 全局：所有群都能召回"
         />
         <div>
-          <label class="label" for="expr-new-situation">情境 situation</label>
+          <div class="field-label">
+            <label class="label" for="expr-new-situation">情境 situation</label>
+            <span class="field-meta">{{ draftRunes.situation }} / 200</span>
+          </div>
           <input
             id="expr-new-situation"
             v-model="draftSituation"
@@ -361,10 +365,12 @@ async function add() {
             placeholder="例如：被夸的时候"
             maxlength="200"
           />
-          <p class="field-hint">{{ draftRunes.situation }} / 200 字</p>
         </div>
         <div>
-          <label class="label" for="expr-new-style">说法 style</label>
+          <div class="field-label">
+            <label class="label" for="expr-new-style">说法 style</label>
+            <span class="field-meta">{{ draftRunes.style }} / 200</span>
+          </div>
           <input
             id="expr-new-style"
             v-model="draftStyle"
@@ -372,7 +378,6 @@ async function add() {
             placeholder="例如：谦虚两句再转移话题"
             maxlength="200"
           />
-          <p class="field-hint">{{ draftRunes.style }} / 200 字</p>
         </div>
         <div class="flex items-end">
           <button type="button" class="btn btn-primary w-full" :disabled="!canSave" @click="add">
@@ -393,7 +398,7 @@ async function add() {
 
       <p
         v-if="error"
-        class="mx-4 mt-4 flex shrink-0 items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200"
+        class="alert alert-error mx-4 mt-4 shrink-0"
       >
         <AppIcon name="warning" :size="15" class="text-rose-400" />
         {{ error }}
