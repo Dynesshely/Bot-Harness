@@ -71,6 +71,7 @@
     "max_concurrent_llm",
     "max_tokens",
     "media_max_bytes",
+    "media_max_images",
     "member_allowlist",
     "memory_enabled",
     "memory_extract_enabled",

@@ -1084,6 +1084,9 @@ type Attachment struct {
 	Size        int64  `json:"size,omitempty"`
 	// ASRText is the platform's speech-to-text hint for voice messages.
 	ASRText string `json:"asr_text,omitempty"`
+	// Text holds locally extracted text for common documents (PDF/DOCX/XLSX/
+	// plain text). It is empty when extraction was unsupported; no OCR is used.
+	Text string `json:"text,omitempty"`
 }
 
 // Message is one stored conversation entry.

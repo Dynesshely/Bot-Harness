@@ -162,6 +162,7 @@ export interface EditableDraft {
   proactive_min_interval_minutes: number
   vision_enabled: boolean
   vision_max_images: number | null
+  media_max_images: number | null
   manual_send_enabled: boolean
   manual_send_per_minute: number | null
   manual_send_per_conversation_qpm: number | null
@@ -306,6 +307,7 @@ export function emptyDraft(): EditableDraft {
     proactive_min_interval_minutes: 10,
     vision_enabled: false,
     vision_max_images: null,
+    media_max_images: null,
     manual_send_enabled: true,
     manual_send_per_minute: null,
     manual_send_per_conversation_qpm: null,
@@ -354,6 +356,7 @@ export type NumericKey =
   | 'max_concurrent_llm'
   | 'early_reply_delay_seconds'
   | 'vision_max_images'
+  | 'media_max_images'
   | 'manual_send_per_minute'
   | 'manual_send_per_conversation_qpm'
   | 'manual_send_max_segments'
@@ -422,6 +425,7 @@ export const MODEL_PARAM_KEYS = [
   'reply_footer_enabled',
   'vision_enabled',
   'vision_max_images',
+  'media_max_images',
 ] as const satisfies readonly (keyof EditableDraft)[]
 
 
@@ -570,6 +574,7 @@ export function assign(target: EditableDraft, source: EditableConfig | EditableD
   target.proactive_min_interval_minutes = source.proactive_min_interval_minutes ?? 10
   target.vision_enabled = source.vision_enabled ?? false
   target.vision_max_images = source.vision_max_images ?? null
+  target.media_max_images = source.media_max_images ?? null
   target.manual_send_enabled = source.manual_send_enabled ?? true
   target.manual_send_per_minute = source.manual_send_per_minute ?? null
   target.manual_send_per_conversation_qpm = source.manual_send_per_conversation_qpm ?? null
@@ -602,6 +607,7 @@ export const NUMERIC_PATCH_KEYS: readonly NumericKey[] = [
   'reply_max_segments',
   'early_reply_delay_seconds',
   'vision_max_images',
+  'media_max_images',
   'rate_limit_user_qpm',
   'rate_limit_group_qpm',
   'group_cooldown_seconds',

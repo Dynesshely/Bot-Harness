@@ -299,10 +299,17 @@ const modelSelectOptions = computed(() => {
               />
               <NumberField
                 v-model="draft.vision_max_images"
-                label="单条消息最多几张图 vision_max_images"
+                label="单轮最多几张图内联给模型 vision_max_images"
                 :min="1"
                 :max="6"
-                hint="图片会按 4MB 上限缓存到本地，过大或下载失败的图片只保留占位说明"
+                hint="只影响直接发给主模型的多模态图片数；缓存上限由 media_max_images 控制"
+              />
+              <NumberField
+                v-model="draft.media_max_images"
+                label="单条消息最多缓存几张图 media_max_images"
+                :min="1"
+                :max="20"
+                hint="多出的图片仍缓存并可被 view_image 查看，只是不直接内联；图片按 media_max_bytes 上限下载"
               />
             </div>
           </div>
