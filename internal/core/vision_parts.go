@@ -15,7 +15,7 @@ import (
 // view_image. It intentionally says "only when needed": the current message's
 // images are already sent multimodally, so calling the tool for every picture
 // only burns tokens.
-const visionSystemPrompt = `消息里的 [图片 #id] 或 [引用图片 #id] 是已缓存的图片引用。需要了解某张图片的内容时，可调用 view_image（参数 media_id，可选 question）获取描述；只在图片对回答确实重要时调用，不要逐图调用，也不要编造不存在或没有 id 的图片。`
+const visionSystemPrompt = `消息里的 [图片 #id] / [引用图片 #id] 是已缓存的图片引用；语音会带 [语音转写]，常见文档会带 [文档 文件名] 与本地提取的文本（不做 OCR，扫描件可能没有文本）。需要查看某张图片的细节时调用 view_image（参数 media_id，可选 question）；引用和历史图片同样可查看。不要编造没有出现在上下文中的图片或文档内容。`
 
 // isImageAttachment reports whether a stored attachment is an image we can hand
 // to a visual model.
@@ -120,6 +120,48 @@ func annotateMediaRefs(text string, refs []MediaRef) string {
 	return text + "\n" + annotation
 }
 
+// annotateAttachments appends model-visible notes for voice transcripts and
+// locally extracted document text. Images keep their [图片 #id] refs.
+func annotateAttachments(text string, attachments []store.Attachment) string {
+	if len(attachments) == 0 {
+		return text
+	}
+	var notes []string
+	for _, a := range attachments {
+		lowerCT := strings.ToLower(a.ContentType)
+		switch {
+		case a.Kind == "voice" || strings.Contains(lowerCT, "audio"):
+			transcript := strings.TrimSpace(a.ASRText)
+			if transcript == "" {
+				transcript = strings.TrimSpace(a.Text)
+			}
+			if transcript == "" {
+				notes = append(notes, "[语音（平台未提供转写）]")
+			} else {
+				notes = append(notes, "[语音转写] "+truncateRunes(transcript, 1500))
+			}
+		case a.Kind == "file":
+			name := strings.TrimSpace(a.Filename)
+			if name == "" {
+				name = "附件"
+			}
+			if strings.TrimSpace(a.Text) != "" {
+				notes = append(notes, "[文档 "+name+"]\n"+truncateRunes(strings.TrimSpace(a.Text), 3000))
+			} else if strings.TrimSpace(lowerCT) != "" {
+				notes = append(notes, "[文件 "+name+"（"+a.ContentType+"）]")
+			}
+		}
+	}
+	if len(notes) == 0 {
+		return text
+	}
+	annotation := strings.Join(notes, "\n")
+	if strings.TrimSpace(text) == "" {
+		return annotation
+	}
+	return text + "\n" + annotation
+}
+
 // annotateHistory makes the cached images of earlier messages addressable by
 // view_image too. It copies the slice instead of mutating the caller's history:
 // the stored message text stays clean, while the model input carries the ids.
@@ -138,6 +180,7 @@ func annotateHistory(history []store.Message) []store.Message {
 			refs = append(refs, MediaRef{MediaID: attachment.MediaID, Source: MediaSourceCurrent, Kind: "image"})
 		}
 		out[i].Content = annotateMediaRefs(out[i].Content, refs)
+		out[i].Content = annotateAttachments(out[i].Content, out[i].Attachments)
 	}
 	return out
 }

@@ -479,7 +479,10 @@ type Settings struct {
 	// VisionEnabled lets the model see images attached to the current message.
 	VisionEnabled bool `json:"vision_enabled"`
 	// VisionMaxImages caps how many images one turn may carry.
-	VisionMaxImages      int `json:"vision_max_images"`
+	VisionMaxImages int `json:"vision_max_images"`
+	// MediaMaxImages caps how many images one message may cache. It is larger
+	// than VisionMaxImages: extra images stay addressable by view_image.
+	MediaMaxImages       int `json:"media_max_images"`
 	RateLimitUserQPM     int `json:"rate_limit_user_qpm"`
 	RateLimitGroupQPM    int `json:"rate_limit_group_qpm"`
 	GroupCooldownSeconds int `json:"group_cooldown_seconds"`
@@ -642,6 +645,7 @@ func Defaults() Settings {
 		ReplyStyleVariantProbability: ReplyStyleVariantProbabilityDefault,
 		VisionEnabled:                true,
 		VisionMaxImages:              2,
+		MediaMaxImages:               8,
 		RateLimitUserQPM:             6,
 		RateLimitGroupQPM:            20,
 		GroupCooldownSeconds:         3,
@@ -994,6 +998,9 @@ func validateRanges(s *Settings) error {
 	}
 	if s.VisionMaxImages < 1 || s.VisionMaxImages > 6 {
 		problems = append(problems, "vision_max_images must be within [1, 6]")
+	}
+	if s.MediaMaxImages < 1 || s.MediaMaxImages > 20 {
+		problems = append(problems, "media_max_images must be within [1, 20]")
 	}
 	if s.EarlyReplyDelaySecs < 1 || s.EarlyReplyDelaySecs > 60 {
 		problems = append(problems, "early_reply_delay_seconds must be within [1, 60]")
@@ -1895,6 +1902,8 @@ func applyKey(dst *Settings, key string, raw json.RawMessage) error {
 		return json.Unmarshal(raw, &dst.VisionEnabled)
 	case "vision_max_images":
 		return json.Unmarshal(raw, &dst.VisionMaxImages)
+	case "media_max_images":
+		return json.Unmarshal(raw, &dst.MediaMaxImages)
 	case "rate_limit_user_qpm":
 		return json.Unmarshal(raw, &dst.RateLimitUserQPM)
 	case "rate_limit_group_qpm":

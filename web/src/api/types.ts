@@ -486,6 +486,7 @@ export interface EditableConfig {
   /* 让模型看到本轮消息里的图片 */
   vision_enabled?: boolean
   vision_max_images?: number
+  media_max_images?: number
   /* 后台手动发送：总开关 / 全局每分钟 / 单会话每分钟 / 单次最大分段数 */
   manual_send_enabled?: boolean
   manual_send_per_minute?: number

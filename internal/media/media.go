@@ -219,10 +219,21 @@ func (d *Downloader) Fetch(ctx context.Context, rawURL string) (contentType stri
 	if contentType == "" || contentType == "application/octet-stream" {
 		contentType = http.DetectContentType(body)
 	}
-	if !strings.HasPrefix(contentType, "image/") {
+	if !downloadableContentType(contentType) {
 		return "", nil, fmt.Errorf("%w: %s", ErrUnsupportedType, contentType)
 	}
 	return contentType, body, nil
+}
+
+// downloadableContentType allows images and the common document formats whose
+// text layer is extracted locally. Arbitrary binaries stay metadata-only.
+func downloadableContentType(contentType string) bool {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	return strings.HasPrefix(ct, "image/") || strings.HasPrefix(ct, "text/") ||
+		ct == "application/json" || ct == "application/xml" || ct == "application/pdf" ||
+		ct == "application/zip" || ct == "application/x-zip-compressed" ||
+		ct == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+		ct == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 }
 
 func (d *Downloader) hostAllowed(host string) bool {

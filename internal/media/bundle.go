@@ -91,6 +91,34 @@ func (b *Bundle) Ingest(ctx context.Context, attachments []qq.MessageAttachment)
 				item.Size = int64(len(data))
 			}
 		}
+		// Common documents are cached and their text layer is extracted locally.
+		// No OCR: a scanned PDF with no text layer simply stays a file placeholder.
+		if item.Kind == "file" && a.URL != "" && b.Store != nil && b.Downloader != nil &&
+			IsExtractableDocument(item.Filename, item.ContentType) {
+			contentType, data, err := b.Downloader.Fetch(ctx, a.URL)
+			if err != nil {
+				b.Log.Warn("failed to download a document attachment", "component", "media", "error", err.Error())
+			} else {
+				if id, perr := b.Store.Put(ctx, contentType, data); perr == nil {
+					item.MediaID = id
+				} else {
+					b.Log.Warn("failed to store a document attachment", "component", "media", "error", perr.Error())
+				}
+				if item.ContentType == "" {
+					item.ContentType = contentType
+				}
+				if item.Size == 0 {
+					item.Size = int64(len(data))
+				}
+				text, xerr := ExtractDocumentText(item.Filename, item.ContentType, data)
+				if xerr != nil {
+					b.Log.Debug("document text extraction unavailable", "component", "media",
+						"filename", item.Filename, "error", xerr.Error())
+				} else {
+					item.Text = text
+				}
+			}
+		}
 		out = append(out, item)
 	}
 	return out

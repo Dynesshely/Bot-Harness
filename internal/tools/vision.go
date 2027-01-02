@@ -70,7 +70,7 @@ type viewImageTool struct {
 func (t *viewImageTool) Name() string { return "view_image" }
 
 func (t *viewImageTool) Description() string {
-	return "查看消息里 [图片 #id] / [引用图片 #id] 对应的已缓存图片并返回描述。只能看本轮或历史消息的附件；没有图片 id 时不要调用，也不要逐张调用。"
+	return "查看消息里 [图片 #id] / [引用图片 #id] 对应的已缓存图片并返回描述；引用、历史、合并转发里的图片同样可用。没有图片 id 时不要调用。"
 }
 
 func (t *viewImageTool) Parameters() json.RawMessage {
