@@ -35,6 +35,9 @@ func (d *Dispatcher) agentTools(s settings.Settings, cfg settings.GroupConfig, i
 	}
 	admin := d.isAdmin(s, in)
 	return d.tools.Definitions(func(t tools.Tool) bool {
+		if t.Risk() == tools.Dangerous && !admin {
+			return false
+		}
 		switch t.Group() {
 		case "memory":
 			return s.MemoryEnabled && cfg.MemoryEnabled

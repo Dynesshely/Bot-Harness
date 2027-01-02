@@ -172,6 +172,9 @@ type joinGateOutput struct {
 	Action         string          `json:"action"`
 	Confidence     float64         `json:"confidence"`
 	Reason         string          `json:"reason"`
+	// TopicsDropped is true when the model returned an unusable topic list; the
+	// action/confidence verdict is still valid and used.
+	TopicsDropped bool `json:"-"`
 }
 
 // joinGateSnapshot is the cheap state the rate limits are made of.
@@ -403,6 +406,9 @@ func (d *Dispatcher) maybeJoinGroupChat(ctx context.Context, in *Inbound, conv c
 		return false
 	}
 
+	if verdict.TopicsDropped {
+		d.log.Debug("join gate: topics dropped but verdict kept", "component", "join_gate", "group_openid", in.GroupOpenID, "action", verdict.Action)
+	}
 	topicsJSON := ""
 	// 保存前先跑一遍年龄兜底：缓存里必须是**已经降级过**的状态，否则下一次
 	// 回灌给模型的「上次话题」会把一个早就结束的话题继续标成进行中。
@@ -789,35 +795,51 @@ func parseJoinGateOutput(raw string, allowedIDs map[int64]bool) (joinGateOutput,
 	out.Action = action
 	out.AddressedTo = normalizeAddressedTo(out.AddressedTo)
 	if len(out.Topics) < joinGateMinTopics || len(out.Topics) > joinGateMaxTopics {
-		return out, fmt.Errorf("topics 数量必须在 %d-%d 之间", joinGateMinTopics, joinGateMaxTopics)
+		out.Topics = nil
+		out.TopicsDropped = true
 	}
-	seen := map[string]bool{}
-	for i := range out.Topics {
-		t := &out.Topics[i]
-		t.ID = strings.TrimSpace(t.ID)
-		if t.ID == "" {
-			return out, errors.New("topic.id 不能为空")
-		}
-		if seen[t.ID] {
-			return out, fmt.Errorf("topic.id 重复: %s", t.ID)
-		}
-		seen[t.ID] = true
-		t.Title = truncateRunes(strings.TrimSpace(t.Title), joinGateTopicTitleRunes)
-		t.Summary = truncateRunes(strings.TrimSpace(t.Summary), joinGateTopicSumRunes)
-		t.Type = normalizeJoinGateTopicType(t.Type)
-		status, err := normalizeJoinGateTopicStatus(t.Status)
-		if err != nil {
-			return out, err
-		}
-		t.Status = status
-		if status == joinGateTopicStatusClosed {
-			// 已结束的话题不可能「可接回」：模型写反了也按结束处理，
-			// 否则下游会用 resumable 把 closed 的话术放回来。
-			t.Resumable = false
-		}
-		for _, id := range t.MessageIDs {
-			if !allowedIDs[id] {
-				return out, fmt.Errorf("topic.message_ids 含未提供的 id: %d", id)
+	if !out.TopicsDropped {
+		seen := map[string]bool{}
+		for i := range out.Topics {
+			t := &out.Topics[i]
+			t.ID = strings.TrimSpace(t.ID)
+			if t.ID == "" {
+				out.Topics = nil
+				out.TopicsDropped = true
+				break
+			}
+			if seen[t.ID] {
+				out.Topics = nil
+				out.TopicsDropped = true
+				break
+			}
+			seen[t.ID] = true
+			t.Title = truncateRunes(strings.TrimSpace(t.Title), joinGateTopicTitleRunes)
+			t.Summary = truncateRunes(strings.TrimSpace(t.Summary), joinGateTopicSumRunes)
+			t.Type = normalizeJoinGateTopicType(t.Type)
+			status, err := normalizeJoinGateTopicStatus(t.Status)
+			if err != nil {
+				out.Topics = nil
+				out.TopicsDropped = true
+				break
+			}
+			t.Status = status
+			if status == joinGateTopicStatusClosed {
+				// 已结束的话题不可能「可接回」：模型写反了也按结束处理，
+				// 否则下游会用 resumable 把 closed 的话术放回来。
+				t.Resumable = false
+			}
+			badID := false
+			for _, id := range t.MessageIDs {
+				if !allowedIDs[id] {
+					badID = true
+					break
+				}
+			}
+			if badID {
+				out.Topics = nil
+				out.TopicsDropped = true
+				break
 			}
 		}
 	}
