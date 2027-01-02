@@ -380,26 +380,26 @@ const SECTIONS = [
 
 <template>
   <div class="space-y-4">
-    <nav class="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-900/60 p-1">
+    <nav class="flex flex-wrap gap-1 rounded-2xl border border-slate-800/90 bg-slate-900/60 p-1">
       <RouterLink
         v-for="item in SECTIONS"
         :key="item.to"
         :to="item.to"
-        class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
-        active-class="bg-slate-800 text-slate-100"
+        class="settings-tab"
+        active-class="settings-tab-active"
       >
         <AppIcon :name="item.icon" :size="14" />
         {{ item.label }}
       </RouterLink>
     </nav>
 
-    <p v-if="error" class="rounded-lg border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-sm text-rose-300">
+    <p v-if="error" class="alert alert-error text-sm">
       {{ error }}
     </p>
 
     <div
       v-if="restartRequired.length > 0"
-      class="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
+      class="alert alert-warn"
     >
       <AppIcon name="warning" :size="15" class="mt-0.5 text-amber-400" />
       <span>
@@ -413,14 +413,21 @@ const SECTIONS = [
 
     <p
       v-if="validationError"
-      class="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-xs text-rose-200"
+      class="alert alert-error"
     >
       <AppIcon name="warning" :size="15" class="mt-0.5 text-rose-400" />
       <span>{{ validationError }}（保存已禁用）</span>
     </p>
 
-    <div class="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-900/95 px-3 py-2 backdrop-blur">
-      <span class="text-xs" :class="dirty ? 'text-amber-300' : 'text-slate-500'">
+    <div
+      class="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700/80 bg-slate-900/95 px-4 py-2.5 shadow-2xl backdrop-blur"
+    >
+      <span class="flex items-center gap-2 text-xs" :class="dirty ? 'text-amber-300' : 'text-slate-500'">
+        <span
+          class="h-2 w-2 rounded-full"
+          :class="dirty ? 'bg-amber-400 pulse-dot' : 'bg-emerald-400/70'"
+          aria-hidden="true"
+        />
         {{ dirty ? '有改动尚未保存' : '所有配置均已保存' }}
       </span>
       <div class="flex items-center gap-2">

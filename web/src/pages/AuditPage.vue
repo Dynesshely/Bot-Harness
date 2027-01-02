@@ -106,14 +106,14 @@ onMounted(() => load(false))
       </button>
     </form>
 
-    <div v-if="error" class="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+    <div v-if="error" class="alert alert-error">
       <AppIcon name="warning" :size="15" class="mt-0.5 shrink-0 text-rose-400" />
       <span>{{ error }}</span>
     </div>
 
     <section class="card overflow-hidden">
-      <div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-        <h2 class="text-sm font-semibold text-slate-100">管理操作审计</h2>
+      <div class="card-header">
+        <h2 class="card-title">管理操作审计</h2>
         <span class="text-xs text-slate-500">共 {{ total }} 条</span>
       </div>
       <div v-if="items.length === 0 && !loading" class="px-4 py-10 text-center text-xs text-slate-500">

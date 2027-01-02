@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { isAbortError, logsApi, toMessage } from '@/api'
@@ -168,7 +169,9 @@ function prettyFields(fields?: Record<string, unknown> | null): string {
           </div>
         </div>
 
-        <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-800 px-3 py-2">
+        <label
+          class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-950/60 px-3 py-1.5 transition-colors hover:border-slate-600"
+        >
           <input v-model="autoRefresh" type="checkbox" class="h-4 w-4 accent-sky-500" />
           <span class="text-sm text-slate-300">自动刷新</span>
           <span class="text-xs text-slate-500">每 {{ AUTO_REFRESH_MS / 1000 }} 秒</span>
@@ -191,7 +194,7 @@ function prettyFields(fields?: Record<string, unknown> | null): string {
         <h2 class="card-title">
           <AppIcon name="list" :size="16" class="text-sky-400" />
           运行日志
-          <span class="text-xs font-normal text-slate-500">（最近 {{ LIMIT }} 条）</span>
+          <HelpTip :text="'只保留最近 ' + LIMIT + ' 条；向上滚动到底可以加载更早的日志。'" />
         </h2>
         <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
           <span v-if="warnCount > 0" class="text-amber-300">warn {{ warnCount }}</span>
@@ -202,7 +205,7 @@ function prettyFields(fields?: Record<string, unknown> | null): string {
 
       <p
         v-if="error"
-        class="mx-4 mt-4 flex shrink-0 items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200"
+        class="alert alert-error mx-4 mt-4 shrink-0"
       >
         <AppIcon name="warning" :size="15" class="text-rose-400" />
         {{ error }}

@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string | number">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import type { SelectMenuOption } from '@/components/selectMenu'
 
 /**
@@ -231,7 +232,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="relative">
-    <span v-if="label" :id="labelId" class="label">{{ label }}</span>
+    <div v-if="label || hint" class="field-label">
+      <span v-if="label" :id="labelId" class="label">{{ label }}</span>
+      <HelpTip :text="hint" :label="label ? `${label} 说明` : '查看说明'" />
+    </div>
     <button
       :id="triggerId"
       type="button"
@@ -240,7 +244,7 @@ onBeforeUnmount(() => {
       :class="[
         size === 'sm' ? 'px-2 py-1 text-xs' : '',
         disabled ? 'cursor-not-allowed' : 'cursor-pointer',
-        open ? 'border-sky-500 ring-1 ring-sky-500' : '',
+        open ? 'border-sky-500 shadow-[0_0_0_3px_rgba(56,189,248,0.18)]' : '',
       ]"
       :disabled="disabled"
       :title="displayLabel"
@@ -248,9 +252,9 @@ onBeforeUnmount(() => {
       :aria-expanded="open"
       :aria-controls="listboxId"
       :aria-activedescendant="activeId"
-      :aria-labelledby="label ? labelId : undefined"
-      :aria-label="!label ? ariaLabel || placeholder : undefined"
-      @click="toggle"
+        :aria-labelledby="label ? labelId : undefined"
+        :aria-label="!label ? ariaLabel || placeholder : undefined"
+        @click="toggle"
       @keydown="onKeydown"
     >
       <span
@@ -277,7 +281,7 @@ onBeforeUnmount(() => {
         ref="listEl"
         role="listbox"
         :aria-labelledby="label ? labelId : undefined"
-        class="scrollbar-thin max-h-64 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 py-1 shadow-xl shadow-black/40"
+        class="scrollbar-thin max-h-64 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 py-1 shadow-xl shadow-black/50"
       >
         <li
           v-if="options.length === 0"
@@ -307,7 +311,5 @@ onBeforeUnmount(() => {
         </li>
       </ul>
     </div>
-
-    <p v-if="hint" class="field-hint">{{ hint }}</p>
   </div>
 </template>

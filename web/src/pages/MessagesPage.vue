@@ -190,7 +190,7 @@ const activeFilterCount = computed(
 
       <p
         v-if="error"
-        class="mx-4 mt-4 flex shrink-0 items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200"
+        class="alert alert-error mx-4 mt-4 shrink-0"
       >
         <AppIcon name="warning" :size="15" class="text-rose-400" />
         {{ error }}

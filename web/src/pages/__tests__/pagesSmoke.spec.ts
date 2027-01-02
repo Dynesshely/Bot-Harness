@@ -851,13 +851,17 @@ describe('一级页面挂载冒烟', () => {
 
     const wrapper = await mountRoute(JoinPage, '/join')
     const text = wrapper.text()
-    expect(text).toContain('默认关闭')
     expect(text).toContain('还没有加入决策')
     expect(text).toContain('自主加入尚未启用')
     expect(text).toContain('一键启用自主加入')
-    // 配置区仍在，且说明默认关与成本。
+    // 配置区仍在。
     expect(text).toContain('join_gate_enabled')
-    expect(text).toContain('每次评估最多调用一次模型')
+    // 说明文字收进了标题旁的「?」提示：聚焦触发器后才出现在 body 里。
+    const tip = wrapper.find('.help-tip-trigger')
+    expect(tip.exists(), '自主加入标题旁没有说明提示').toBe(true)
+    await tip.trigger('focus')
+    expect(document.body.textContent).toContain('每次评估最多调用一次模型')
+    expect(document.body.textContent).toContain('默认关闭')
     expect(unexpected(consoleErrors)).toEqual([])
     expect(unexpected(consoleWarns)).toEqual([])
     wrapper.unmount()
@@ -904,7 +908,7 @@ describe('设置页 6 个二级页挂载冒烟', () => {
       label: '能力',
       anchors: [
         '情绪状态',
-        '默认关闭',
+        '已启用',
         '日常心境',
         '前往情绪状态页',
         '工具调用',
@@ -966,7 +970,7 @@ describe('设置页 6 个二级页挂载冒烟', () => {
     // 该区块的 4 个数字输入（temperature / max_tokens / timeout / min_chars）一起禁用；
     // 本页其它数字输入（人味、手动发送、提前回复、表达方式）不受影响。
     const polishSection = wrapper
-      .findAll('div.rounded-xl')
+      .findAll('section.section')
       .find((section) => section.text().includes('两阶段生成'))
     expect(polishSection, '找不到「两阶段生成」区块').toBeTruthy()
     const disabledNumbers = (polishSection ?? wrapper)
@@ -974,6 +978,19 @@ describe('设置页 6 个二级页挂载冒烟', () => {
       .filter((input) => input.element.disabled)
     expect(disabledNumbers).toHaveLength(4)
     expect(wrapper.text()).toContain('已关闭')
+    expect(unexpected(consoleErrors)).toEqual([])
+    expect(unexpected(consoleWarns)).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('能力：情绪 / 自主加入总开关关闭时，徽章显示「默认关闭」', async () => {
+    api.config.get.mockResolvedValue({
+      ...configFixture,
+      editable: { ...configFixture.editable, affect_enabled: false, join_gate_enabled: false },
+    })
+    const wrapper = await mountRoute(SettingsLayout, '/settings/capability')
+    // 两个区块的标题旁各有一个状态徽章；关闭时必须是「默认关闭」而不是空白。
+    expect(wrapper.text().match(/默认关闭/g)).toHaveLength(2)
     expect(unexpected(consoleErrors)).toEqual([])
     expect(unexpected(consoleWarns)).toEqual([])
     wrapper.unmount()

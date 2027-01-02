@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import type { SelectMenuOption } from '@/components/selectMenu'
 import { adminApi, toMessage, tokensApi } from '@/api'
@@ -184,17 +185,17 @@ onMounted(reload)
 
 <template>
   <div class="space-y-5">
-    <div v-if="error" class="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+    <div v-if="error" class="alert alert-error">
       <AppIcon name="warning" :size="15" class="mt-0.5 shrink-0 text-rose-400" />
       <span>{{ error }}</span>
     </div>
 
     <section class="card p-4">
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-semibold text-slate-100">管理员账号</h2>
-          <p class="mt-1 text-xs text-slate-500">按角色授予后台权限；Admin Token（bootstrap owner）始终可用。</p>
-        </div>
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="section-title">
+          管理员账号
+          <HelpTip text="按角色授予后台权限；Admin Token（bootstrap owner）始终可用。" />
+        </h2>
         <button type="button" class="btn btn-sm" :disabled="loading" @click="reload">
           <AppIcon name="refresh" :size="14" :class="loading ? 'animate-spin' : ''" />
           刷新
@@ -212,7 +213,7 @@ onMounted(reload)
               <span v-if="user.display_name" class="text-slate-500">（{{ user.display_name }}）</span>
               <span v-if="user.disabled" class="ml-2 rounded bg-rose-500/15 px-1.5 py-0.5 text-[11px] text-rose-300">已禁用</span>
             </p>
-            <p class="mt-0.5 text-[11px] text-slate-600">
+            <p class="mt-0.5 text-[11px] text-slate-500">
               创建于 {{ formatTime(user.created_at) }} · 最近登录 {{ formatTime(user.last_login_at) }}
             </p>
           </div>
@@ -244,9 +245,11 @@ onMounted(reload)
           <input id="new-admin-password" v-model="password" class="input" type="password" autocomplete="new-password" placeholder="至少 8 位" />
         </div>
         <div>
-          <label class="label" for="new-admin-role">角色</label>
+          <div class="field-label">
+            <label class="label" for="new-admin-role">角色</label>
+            <HelpTip :text="roleHint(role)" label="角色说明" />
+          </div>
           <SelectMenu id="new-admin-role" v-model="role" :options="ROLE_OPTIONS" />
-          <p class="field-hint">{{ roleHint(role) }}</p>
         </div>
         <div class="sm:col-span-2">
           <button type="submit" class="btn btn-primary" :disabled="creating">
@@ -257,8 +260,10 @@ onMounted(reload)
     </section>
 
     <section class="card p-4">
-      <h2 class="text-sm font-semibold text-slate-100">API Token</h2>
-      <p class="mt-1 text-xs text-slate-500">用于脚本/集成调用后台 API；Token 只在创建时显示一次，服务端只保存哈希。</p>
+      <h2 class="section-title">
+        API Token
+        <HelpTip text="用于脚本 / 集成调用后台 API；Token 只在创建时显示一次，服务端只保存哈希。" />
+      </h2>
 
       <div v-if="issuedToken" class="mt-3 rounded-lg border border-amber-500/40 bg-amber-950/30 p-3">
         <p class="text-xs text-amber-200">请立即保存此 Token，关闭后无法再次查看：</p>
@@ -279,7 +284,7 @@ onMounted(reload)
               <span class="ml-2 rounded bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-400">{{ token.role }}</span>
               <span v-if="token.revoked" class="ml-1 rounded bg-rose-500/15 px-1.5 py-0.5 text-[11px] text-rose-300">已吊销</span>
             </p>
-            <p class="mt-0.5 text-[11px] text-slate-600">
+            <p class="mt-0.5 text-[11px] text-slate-500">
               scopes: {{ token.scopes || '按角色' }} · 过期: {{ token.expires_at || '永不' }} · 最近使用: {{ formatTime(token.last_used_at) }}
             </p>
           </div>

@@ -35,7 +35,7 @@ function goto(page: number) {
 
 <template>
   <div class="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-400">
-    <div class="tabular-nums">
+    <div class="text-xs tabular-nums">
       共 <span class="text-slate-200">{{ total }}</span> 条 · 当前
       <span class="text-slate-200">{{ rangeStart }}-{{ rangeEnd }}</span>
     </div>
@@ -62,9 +62,9 @@ function goto(page: number) {
           @click="goto(page - 1)"
         >
           <AppIcon name="chevronLeft" :size="14" />
-          上一页
+          <span class="hidden sm:inline">上一页</span>
         </button>
-        <span class="px-2 text-xs tabular-nums text-slate-300">
+        <span class="px-2 text-xs tabular-nums text-slate-200">
           {{ Math.min(page, totalPages) }} / {{ totalPages }}
         </span>
         <button
@@ -74,7 +74,7 @@ function goto(page: number) {
           aria-label="下一页"
           @click="goto(page + 1)"
         >
-          下一页
+          <span class="hidden sm:inline">下一页</span>
           <AppIcon name="chevronRight" :size="14" />
         </button>
       </div>

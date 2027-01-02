@@ -619,7 +619,7 @@ function goBack() {
 
       <p
         v-if="error"
-        class="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200"
+        class="alert alert-error"
       >
         <AppIcon name="warning" :size="15" class="text-rose-400" />
         {{ error }}
@@ -661,12 +661,12 @@ function goBack() {
             v-show="metadataOpen"
             class="card-body grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-3"
           >
-            <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-              <span class="text-slate-500">群名称</span>
-              <span class="truncate text-slate-200">{{ detail.group_name || '—' }}</span>
+            <div class="kv">
+              <span class="kv-label">群名称</span>
+              <span class="kv-value">{{ detail.group_name || '—' }}</span>
             </div>
-            <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-              <span class="text-slate-500">群 OpenID</span>
+            <div class="kv">
+              <span class="kv-label">群 OpenID</span>
               <span class="flex min-w-0 items-center gap-1">
                 <span class="mono truncate text-slate-300" :title="detail.group_openid ?? ''">
                   {{ detail.group_openid || '—' }}
@@ -674,14 +674,14 @@ function goBack() {
                 <CopyButton :value="detail.group_openid" label="群 OpenID" />
               </span>
             </div>
-            <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-              <span class="text-slate-500">成员</span>
-              <span class="truncate text-slate-200">
+            <div class="kv">
+              <span class="kv-label">成员</span>
+              <span class="kv-value">
                 {{ detail.member_name || (detail.scene === 'group_shared' ? '整群共享' : '—') }}
               </span>
             </div>
-            <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-              <span class="text-slate-500">成员 OpenID</span>
+            <div class="kv">
+              <span class="kv-label">成员 OpenID</span>
               <span class="flex min-w-0 items-center gap-1">
                 <span class="mono truncate text-slate-300" :title="detail.member_openid ?? ''">
                   {{ detail.member_openid || '—' }}
@@ -689,12 +689,12 @@ function goBack() {
                 <CopyButton :value="detail.member_openid" label="成员 OpenID" />
               </span>
             </div>
-            <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-              <span class="flex items-center gap-1 text-slate-500">
+            <div class="kv">
+              <span class="kv-label flex items-center gap-1">
                 引用回复
                 <span
                   v-if="detail.scene !== 'c2c' && detail.quote_reply_override == null"
-                  class="text-[11px] text-slate-600"
+                  class="text-[11px] text-slate-500"
                   >跟随全局</span
                 >
               </span>
@@ -723,9 +723,9 @@ function goBack() {
             </div>
             <div
               v-if="detail.platform"
-              class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm"
+              class="kv"
             >
-              <span class="flex items-center gap-1 text-slate-500">
+              <span class="kv-label flex items-center gap-1">
                 平台接收设置
                 <button
                   type="button"
@@ -751,9 +751,9 @@ function goBack() {
             </div>
             <div
               v-if="detail.platform"
-              class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm"
+              class="kv"
             >
-              <span class="text-slate-500">主动消息</span>
+              <span class="kv-label">主动消息</span>
               <span
                 class="badge"
                 :class="
@@ -767,9 +767,9 @@ function goBack() {
             </div>
             <div
               v-if="detail.platform?.member_openid"
-              class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm"
+              class="kv"
             >
-              <span class="text-slate-500">机器人群内 OpenID</span>
+              <span class="kv-label">机器人群内 OpenID</span>
               <span class="flex min-w-0 items-center gap-1">
                 <span class="mono truncate text-slate-300" :title="detail.platform.member_openid">
                   {{ detail.platform.member_openid }}
@@ -777,23 +777,23 @@ function goBack() {
                 <CopyButton :value="detail.platform.member_openid" label="机器人群内 OpenID" />
               </span>
             </div>
-            <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-              <span class="text-slate-500">消息 / 轮次</span>
-              <span class="text-slate-200 tabular-nums">
+            <div class="kv">
+              <span class="kv-label">消息 / 轮次</span>
+              <span class="kv-value tabular-nums">
                 {{ formatNumber(detail.message_count) }} / {{ formatNumber(detail.turn_count) }}
               </span>
             </div>
-            <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-              <span class="text-slate-500">tokens 估算</span>
-              <span class="text-slate-200 tabular-nums">{{ formatNumber(detail.token_estimate) }}</span>
+            <div class="kv">
+              <span class="kv-label">tokens 估算</span>
+              <span class="kv-value tabular-nums">{{ formatNumber(detail.token_estimate) }}</span>
             </div>
-            <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-              <span class="text-slate-500">创建时间</span>
-              <span class="text-slate-200">{{ formatDateTime(detail.created_at) }}</span>
+            <div class="kv">
+              <span class="kv-label">创建时间</span>
+              <span class="kv-value">{{ formatDateTime(detail.created_at) }}</span>
             </div>
-            <div class="flex justify-between gap-3 border-b border-slate-800/60 pb-2 text-sm">
-              <span class="text-slate-500">最近活跃</span>
-              <span class="text-slate-200">{{ formatRelative(detail.last_active_at) }}</span>
+            <div class="kv">
+              <span class="kv-label">最近活跃</span>
+              <span class="kv-value">{{ formatRelative(detail.last_active_at) }}</span>
             </div>
           </div>
         </section>
@@ -1142,7 +1142,7 @@ function goBack() {
               </div>
 
               <p class="shrink-0 border-t border-slate-800 px-3 py-2 text-[11px] text-slate-500">
-                基于已加载的 {{ messages.length }} 条消息统计；向上翻历史会继续累加。
+                基于已加载的 {{ messages.length }} 条消息统计
               </p>
             </aside>
           </div>
@@ -1179,9 +1179,6 @@ function goBack() {
           :alt="previewImage.label"
           class="mx-auto max-h-[70vh] rounded-lg object-contain"
         />
-        <p v-if="previewImage" class="mt-2 text-center text-xs text-slate-500">
-          图片由 QQ 平台转发，已在本机缓存；原链接带时效，缓存保证历史消息里的图片仍然可见。
-        </p>
       </ModalDialog>
 
       <!-- 消息右键菜单：引用 / 复制 -->

@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import NumberField from '@/components/NumberField.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -463,6 +464,9 @@ onMounted(async () => {
         <h2 class="card-title">
           <AppIcon name="users" :size="16" class="text-sky-400" />
           自主加入
+          <HelpTip
+            text="群里没有 @ 机器人的消息，可以交给模型判断「现在插话有没有价值」：被点名求助、话题延续且它能补充时加入；闲聊、争吵、广告与无价值内容默认不插话。默认关闭，关闭时与旧版本行为完全一致。&#10;· 只在群聊生效；私聊、命令、空消息与其他机器人的发言不评估。&#10;· 每次评估最多调用一次模型（temperature 0.1、输出只有 JSON、不生成回复）；同群有评估冷却，另有每小时 / 每天加入上限。&#10;· 按群覆盖在「策略配置」的群卡片里（join_gate 字段）：全局关时，按群开启不会越过总开关。"
+          />
         </h2>
         <div class="flex flex-wrap items-center gap-2">
           <StatusBadge
@@ -485,21 +489,8 @@ onMounted(async () => {
           </button>
         </div>
       </div>
-      <div class="card-body space-y-2">
-        <p class="text-sm leading-relaxed text-slate-400">
-          群里没有 @ 机器人的消息，可以交给模型判断「现在插话有没有价值」：被点名求助、
-          话题延续且它能补充时加入；闲聊、争吵、广告与无价值内容默认不插话。
-          <b class="text-slate-300">默认关闭</b>，关闭时与旧版本行为完全一致。
-        </p>
-        <ul class="space-y-1 text-xs text-slate-500">
-          <li>· 只在群聊生效；私聊、命令、空消息与其他机器人的发言不评估。</li>
-          <li>
-            · 每次评估最多调用一次模型（temperature 0.1、输出只有 JSON、不生成回复）；
-            同群有评估冷却，另有每小时 / 每天加入上限。
-          </li>
-          <li>· 按群覆盖在「策略配置」的群卡片里（join_gate 字段）：全局关时，按群开启不会越过总开关。</li>
-        </ul>
-        <p v-if="configError" class="flex items-center gap-2 text-xs text-rose-300">
+      <div v-if="configError" class="card-body pt-0">
+        <p class="alert alert-error">
           <AppIcon name="warning" :size="14" />
           {{ configError }}
         </p>
@@ -514,7 +505,7 @@ onMounted(async () => {
           配置
         </h2>
         <span class="text-xs" :class="configDirty ? 'text-amber-300' : 'text-slate-500'">
-          {{ configDirty ? '有改动尚未保存' : '只提交被改动的字段' }}
+          {{ configDirty ? '有改动尚未保存' : '' }}
         </span>
       </div>
       <div class="card-body space-y-4">
@@ -604,15 +595,7 @@ onMounted(async () => {
           />
         </div>
 
-        <p class="field-hint">
-          保存走 <span class="mono">PUT /api/config</span>，只发送改动的键；数字框留空 = 不提交，
-          不会把后端已有值清成 0。范围与后端校验一致。
-        </p>
-
         <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800 pt-3">
-          <span class="mr-auto text-xs text-slate-500">
-            评估成本：每次最多一次模型调用；冷却与上限先在本地挡住，超限时不调模型。
-          </span>
           <button
             type="button"
             class="btn btn-sm"
@@ -671,7 +654,10 @@ onMounted(async () => {
             />
           </div>
           <div>
-            <label class="label" for="join-manual">或手动输入 group_openid</label>
+            <div class="field-label">
+              <label class="label" for="join-manual">或手动输入 group_openid</label>
+              <HelpTip text="留空则使用上方选择；用于还没有会话记录的历史群。" />
+            </div>
             <input
               id="join-manual"
               v-model="manualGroup"
@@ -681,7 +667,6 @@ onMounted(async () => {
               spellcheck="false"
               @change="onGroupChange"
             />
-            <p class="field-hint">留空则使用上方选择；用于还没有会话记录的历史群</p>
           </div>
         </div>
         <p v-if="conversationsError" class="flex items-center gap-2 text-xs text-rose-300">
@@ -700,9 +685,10 @@ onMounted(async () => {
         <h2 class="card-title">
           <AppIcon name="sparkles" :size="16" class="text-violet-400" />
           最新话题
+          <HelpTip text="仅展示该群最近一次分析（标题 / 摘要 / 消息 id）。" />
         </h2>
         <span class="text-xs text-slate-500">
-          {{ topicsState?.analyzed_at ? `分析于 ${formatRelative(topicsState.analyzed_at)}` : '仅展示该群最近一次分析' }}
+          {{ topicsState?.analyzed_at ? `分析于 ${formatRelative(topicsState.analyzed_at)}` : '' }}
         </span>
       </div>
       <div class="card-body">
@@ -724,7 +710,7 @@ onMounted(async () => {
           <div
             v-for="topic in latestTopics"
             :key="topic.id || topic.title"
-            class="rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2"
+            class="tile px-3 py-2.5"
           >
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-sm font-medium text-slate-200">{{ topic.title || '（无标题）' }}</span>
@@ -796,7 +782,7 @@ onMounted(async () => {
           <li
             v-for="decision in decisions"
             :key="decision.id"
-            class="rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2"
+            class="tile px-3 py-2.5"
           >
             <div class="flex flex-wrap items-center gap-2">
               <span class="badge" :class="actionClass(decisionAction(decision))">

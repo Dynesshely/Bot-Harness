@@ -5,6 +5,7 @@ import { actionsApi, toMessage } from '@/api'
 import type { SyncCommandItem } from '@/api/types'
 import { toast } from '@/composables/useToast'
 import AppIcon from '@/components/AppIcon.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import NumberField from '@/components/NumberField.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import TextField from '@/components/TextField.vue'
@@ -89,8 +90,8 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
         <h2 class="card-title">
           <AppIcon name="key" :size="16" class="text-sky-400" />
           QQ 开放平台接入
+          <HelpTip text="改动凭证后需要重连（「系统与诊断」里的按钮）。" />
         </h2>
-        <span class="text-xs text-slate-500">改动凭证后需要重连（「系统与诊断」里的按钮）</span>
       </div>
       <div class="card-body grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <TextField
@@ -100,7 +101,12 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
           hint="改完保存即可，不必重新部署"
         />
         <div>
-          <label class="label" for="cfg-qq-secret">AppSecret qq_app_secret</label>
+          <div class="field-label">
+            <label class="label" for="cfg-qq-secret">AppSecret qq_app_secret</label>
+            <HelpTip
+              text="密钥只进不出：留空 = 保持现状。尚未配置时机器人无法连接平台。"
+            />
+          </div>
           <input
             id="cfg-qq-secret"
             v-model="draft.qq_app_secret"
@@ -110,10 +116,6 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
             spellcheck="false"
             :placeholder="qqSecretSet ? '已配置（留空则保持不变）' : '尚未配置，请填写 AppSecret'"
           />
-          <p class="field-hint">
-            <template v-if="qqSecretSet">已配置，密钥只进不出；留空 = 保持现状。</template>
-            <template v-else>尚未配置：机器人无法连接平台。</template>
-          </p>
         </div>
         <SelectMenu
           id="cfg-qq-transport"
@@ -156,8 +158,8 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
         <h2 class="card-title">
           <AppIcon name="bolt" :size="16" class="text-emerald-400" />
           QQ 指令面板
+          <HelpTip text="把 Bot 命令注册到群 / 私聊的指令面板。" />
         </h2>
-        <span class="text-xs text-slate-500">把 Bot 命令注册到群 / 私聊的指令面板</span>
       </div>
       <div class="card-body space-y-4">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -167,7 +169,12 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
             hint="开启后启动时自动把命令注册到群/私聊指令面板；关闭后仍可手动同步。"
           />
           <div>
-            <span class="label">手动同步</span>
+            <div class="field-label">
+              <span class="label">手动同步</span>
+              <HelpTip
+                text="立即把当前命令注册表推到平台，不用等重启；失败会显示上游错误（upstream_error）。"
+              />
+            </div>
             <button
               type="button"
               class="btn"
@@ -181,15 +188,12 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
               <AppIcon v-else name="refresh" :size="15" />
               {{ syncing ? '同步中…' : '立即同步' }}
             </button>
-            <p class="field-hint">
-              立即把当前命令注册表推到平台，不用等重启；失败会显示上游错误（upstream_error）。
-            </p>
           </div>
         </div>
 
         <p
           v-if="syncError"
-          class="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-xs text-rose-200"
+          class="alert alert-error"
         >
           <AppIcon name="warning" :size="15" class="mt-0.5 text-rose-400" />
           <span>同步失败：<span class="mono">{{ syncError }}</span></span>
@@ -227,12 +231,17 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
         <h2 class="card-title">
           <AppIcon name="shield" :size="16" class="text-amber-400" />
           后台与网络
+          <HelpTip text="口令与监听地址都在数据库里，重启后仍然有效。" />
         </h2>
-        <span class="text-xs text-slate-500">口令与监听地址都在数据库里，重启后仍然有效</span>
       </div>
       <div class="card-body grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <div>
-          <label class="label" for="cfg-admin-token">后台口令 admin_token</label>
+          <div class="field-label">
+            <label class="label" for="cfg-admin-token">后台口令 admin_token</label>
+            <HelpTip
+              text="改口令会立即让所有已登录会话失效。尚未配置时，下次启动会自动生成并写进数据库。"
+            />
+          </div>
           <input
             id="cfg-admin-token"
             v-model="draft.admin_token"
@@ -242,10 +251,6 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
             spellcheck="false"
             :placeholder="adminTokenSet ? '已配置（留空则保持不变）' : '尚未配置'"
           />
-          <p class="field-hint">
-            <template v-if="adminTokenSet">已配置。改口令会立即让所有已登录会话失效。</template>
-            <template v-else>尚未配置：下次启动会自动生成并写进数据库。</template>
-          </p>
         </div>
         <TextField
           v-model="draft.http_addr"
@@ -260,7 +265,10 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
           hint="数据库里的 system_prompt 优先级更高"
         />
         <div class="sm:col-span-2 xl:col-span-3">
-          <label class="label" for="cfg-tls-ca">额外 CA 文件 tls_extra_ca_files</label>
+          <div class="field-label">
+            <label class="label" for="cfg-tls-ca">额外 CA 文件 tls_extra_ca_files</label>
+            <HelpTip text="每行一个路径，用私有 CA 签发的内部端点需要它。改完需要重启。" />
+          </div>
           <textarea
             id="cfg-tls-ca"
             :value="draft.tls_extra_ca_files.join('\n')"
@@ -269,7 +277,6 @@ const LOG_LEVELS = ['debug', 'info', 'warn', 'error'].map((level) => ({
             placeholder="/app/certs/extra-ca.pem"
             @input="draft.tls_extra_ca_files = ($event.target as HTMLTextAreaElement).value.split('\n').map((s) => s.trim()).filter(Boolean)"
           ></textarea>
-          <p class="field-hint">每行一个路径，用私有 CA 签发的内部端点需要它。改完需要重启。</p>
         </div>
         <ToggleField
           v-model="draft.tls_insecure_verify"

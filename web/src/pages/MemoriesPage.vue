@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import { memoriesApi, toMessage } from '@/api'
 import type { MemoryItem } from '@/api/types'
@@ -102,6 +103,9 @@ function owner(item: MemoryItem) {
         <h2 class="card-title">
           <AppIcon name="database" :size="16" class="text-emerald-400" />
           长期记忆
+          <HelpTip
+            text="群记忆只在该群可见，个人记忆只在该成员私聊可见，全局记忆所有会话可见（只有管理员能写）。模型通过 remember / recall 工具读写，也可以在下面手工维护。"
+          />
         </h2>
         <div class="flex items-center gap-2">
           <div class="w-40">
@@ -122,12 +126,7 @@ function owner(item: MemoryItem) {
       </div>
 
       <div class="card-body space-y-4">
-        <p class="text-xs text-slate-500">
-          群记忆只在该群可见，个人记忆只在该成员私聊可见，全局记忆所有会话可见（只有管理员能写）。
-          模型通过 remember / recall 工具读写，也可以在下面手工维护。
-        </p>
-
-        <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+        <div class="tile p-4">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <SelectMenu v-model="draftScope" size="sm" aria-label="写入作用域" :options="DRAFT_SCOPES" />
             <input
@@ -155,7 +154,6 @@ function owner(item: MemoryItem) {
         <EmptyState
           v-else-if="!items.length && !loading"
           title="还没有记忆"
-          description="模型调用 remember 时会写到这里；你也可以在上面手工添加一条。"
         />
 
         <div v-else class="table-wrap scroll-y sticky-head">

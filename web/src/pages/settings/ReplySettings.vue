@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useConfig } from '@/composables/configContext'
+import HelpTip from '@/components/HelpTip.vue'
 import NumberField from '@/components/NumberField.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import TextField from '@/components/TextField.vue'
@@ -43,10 +44,14 @@ const { draft } = useConfig()
 
 <template>
   <div class="space-y-4">
-        <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-medium text-slate-200">人味</h3>
-            <span class="text-xs text-slate-500">回复节奏与说话方式</span>
+        <section class="section">
+          <div class="section-head">
+            <h3 class="section-title">
+              人味
+              <HelpTip
+                text="回复节奏与说话方式。停顿按「整轮耗时」计算：模型已经想了好几秒的话术不会再多等；@ 机器人的消息永远会回，沉默只作用于群里的普通消息。口吻变体只改这一轮的措辞，不会进入润色阶段的硬约束。"
+              />
+            </h3>
           </div>
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <SelectMenu
@@ -120,19 +125,24 @@ const { draft } = useConfig()
               hint="群最近 60 秒至少 3 条人类消息时等待的秒数"
             />
             <div class="sm:col-span-2 xl:col-span-1">
-              <label class="label" for="cfg-persona">人设 persona</label>
+              <div class="field-label">
+                <label class="label" for="cfg-persona">人设 persona</label>
+                <HelpTip text="一句话描述角色，会附加到系统提示词。" />
+              </div>
               <input
                 id="cfg-persona"
                 v-model="draft.persona"
                 class="input"
                 placeholder="例如：说话简短，偶尔用颜文字，不主动说教"
               />
-              <p class="field-hint">一句话描述角色，会附加到系统提示词。</p>
             </div>
           </div>
           <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <div class="sm:col-span-2 xl:col-span-2">
-              <label class="label" for="cfg-style-variants">口吻轮换 reply_style_variants</label>
+              <div class="field-label">
+                <label class="label" for="cfg-style-variants">口吻轮换 reply_style_variants</label>
+                <HelpTip text="每行一条备用说话方式，最多 8 条、每条 200 字。留空 = 不启用。" />
+              </div>
               <textarea
                 id="cfg-style-variants"
                 :value="draft.reply_style_variants.join('\n')"
@@ -141,9 +151,6 @@ const { draft } = useConfig()
                 placeholder="用 1–2 个字回复&#10;带一点翻译腔"
                 @input="draft.reply_style_variants = ($event.target as HTMLTextAreaElement).value.split('\n').map((s) => s.trim()).filter(Boolean)"
               ></textarea>
-              <p class="field-hint">
-                每行一条备用说话方式，最多 8 条、每条 200 字。留空 = 不启用。
-              </p>
             </div>
             <NumberField
               v-model="draft.reply_style_variant_probability"
@@ -154,19 +161,12 @@ const { draft } = useConfig()
               hint="0–1，默认 0.25；每轮按该概率抽一条追加到系统提示词（人设之后、记忆之前）"
             />
           </div>
-          <p class="field-hint mt-2">
-            口吻变体只改这一轮的措辞，不会进入润色阶段的硬约束；同一条回复的草稿与润色稿看到的是同一条变体。
-          </p>
-          <p class="field-hint mt-2">
-            停顿按「整轮耗时」计算：模型已经想了好几秒的话术，不会再多等，避免变成拖沓。
-            @ 机器人的消息永远会回，沉默只作用于群里的普通消息。
-          </p>
-        </div>
+        </section>
 
         <!-- 表达方式库：从群聊里学「什么情境用什么说法」，生成前召回几条参考 -->
-        <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="flex items-center gap-2 text-sm font-medium text-slate-200">
+        <section class="section">
+          <div class="section-head">
+            <h3 class="section-title">
               表达方式
               <span
                 class="badge"
@@ -178,6 +178,9 @@ const { draft } = useConfig()
               >
                 {{ draft.expression_enabled ? '已启用' : '默认关闭' }}
               </span>
+              <HelpTip
+                text="从真实群聊里学习「当某情境时，可以用某说法」，回复前召回几条作为参考追加到系统提示词（人设 / 口吻之后、记忆之前）。默认关闭；关闭时学习、召回、注入都不发生，回复管线与没有这个库时完全一致。学习与召回都在后台异步进行、失败只记日志，不会让一条回复失败。"
+              />
             </h3>
             <ToggleField
               v-model="draft.expression_enabled"
@@ -185,12 +188,6 @@ const { draft } = useConfig()
               class="min-w-[12rem]"
             />
           </div>
-          <p class="mb-3 text-xs text-slate-500">
-            从真实群聊里学习「当 <b class="text-slate-300">某情境</b> 时，可以用
-            <b class="text-slate-300">某说法</b>」，回复前召回几条作为参考追加到系统提示词
-            （人设 / 口吻之后、记忆之前）。<b class="text-slate-300">默认关闭</b>；
-            关闭时学习、召回、注入都不发生，回复管线与没有这个库时完全一致。
-          </p>
           <div
             class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
             :class="draft.expression_enabled ? '' : 'opacity-60'"
@@ -254,33 +251,23 @@ const { draft } = useConfig()
               hint="关闭时每个群的表达只在本群召回；打开后学到的表达可以跨群使用"
             />
           </div>
-          <p v-if="!draft.expression_enabled" class="field-hint mt-2">
-            已关闭：不会学习也不会注入。上面的参数会原样保留，重新打开后继续生效。
-          </p>
-          <p v-else class="field-hint mt-2">
-            学习与召回都在后台异步进行、失败只记日志，<b>不会让一条回复失败</b>。
-            库里的内容可以在
-            <RouterLink :to="{ name: 'expressions' }" class="link">表达方式</RouterLink>
-            页搜索、启停、删除或手工新增。
-          </p>
-        </div>
+        </section>
 
         <!-- 两阶段生成：先出草稿，再用润色模型打磨一遍 -->
-        <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-medium text-slate-200">两阶段生成</h3>
+        <section class="section">
+          <div class="section-head">
+            <h3 class="section-title">
+              两阶段生成
+              <HelpTip
+                text="主模型先出一版草稿，再交给润色模型只改措辞、不改事实。润色超时、报错或返回空内容时直接发草稿，用户不会因为第二段失败而收不到回复；只有草稿会进第二段，不重发整段上下文。关闭则回到一次生成，润色参数会原样保留但暂不生效；开启后建议把 temperature 留在 0.7 左右、「润色输出上限」保持 0（自动）。按群覆盖在「策略配置」的覆盖表里（润色列）。"
+              />
+            </h3>
             <ToggleField
               v-model="draft.polish_enabled"
               label="启用润色 polish_enabled"
               class="min-w-[12rem]"
             />
           </div>
-          <p class="mb-3 text-xs text-slate-500">
-            主模型先出一版草稿，再交给润色模型<strong class="text-slate-300">只改措辞、不改事实</strong>。
-            润色超时、报错或返回空内容时直接发草稿，用户不会因为第二段失败而收不到回复。
-            只有草稿会进第二段，不重发整段上下文，所以比「整轮再生成一次」便宜得多。
-            关闭则回到一次生成；按群覆盖在「策略配置」的覆盖表里（润色列）。
-          </p>
           <div
             class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
             :class="draft.polish_enabled ? '' : 'opacity-60'"
@@ -328,41 +315,33 @@ const { draft } = useConfig()
               hint="草稿短于该字数就跳过润色（省一次调用）；0 = 不设下限"
             />
           </div>
-          <p v-if="!draft.polish_enabled" class="field-hint mt-2">
-            已关闭：回复仍由一次模型调用生成。上面的润色参数暂时不生效，但会原样保留（不会被清空）。
-          </p>
-          <p v-else class="field-hint mt-2">
-            关掉润色 = 省掉一次调用和它的延迟；开启后建议把 temperature 留在 0.7 左右，
-            并让「润色输出上限」保持 0（自动），免得把长回复截断。
-          </p>
-        </div>
+        </section>
 
-        <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-medium text-slate-200">回复格式</h3>
+        <section class="section">
+          <div class="section-head">
+            <h3 class="section-title">回复格式</h3>
           </div>
           <ToggleField
             v-model="draft.markdown_enabled"
             label="用 Markdown 发送 markdown_enabled"
             hint="以 msg_type=2 发送，**加粗** / 列表 / 引用会渲染出来。需要在 QQ 开放平台单独申请 Markdown 模板权限；没权限时发送会自动降级为纯文本并冷却 30 分钟，不会丢消息。"
           />
-        </div>
+        </section>
 
-        <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-medium text-slate-200">后台手动发送（会话详情页的输入栏）</h3>
+        <section class="section">
+          <div class="section-head">
+            <h3 class="section-title">
+              后台手动发送
+              <HelpTip
+                text="会话详情页输入栏的开关。手动发送走的是主动消息：需要该群已开启主动消息权限，并消耗平台的主动消息配额（未认证 30 条/分钟、单群 1000 条/天）。配额与机器人自己的「提前回复 / 被动超时兜底」共用，发太多会先把机器人的自动回复顶掉。"
+              />
+            </h3>
             <ToggleField
               v-model="draft.manual_send_enabled"
               label="允许手动发送 manual_send_enabled"
               class="min-w-[12rem]"
             />
           </div>
-          <p class="mb-3 text-xs text-slate-500">
-            手动发送走的是<strong class="text-slate-300">主动消息</strong>：需要该群已开启主动消息权限，
-            并消耗平台的主动消息配额（未认证 30 条/分钟、单群 1000 条/天）。
-            配额与机器人自己的「提前回复 / 被动超时兜底」共用，发太多会先把机器人的自动回复顶掉。
-            0 表示不限制。
-          </p>
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <NumberField
               v-model="draft.manual_send_per_minute"
@@ -386,11 +365,16 @@ const { draft } = useConfig()
               hint="超过就拒绝并提示，绝不静默截断；每段单独消耗一条主动消息"
             />
           </div>
-        </div>
+        </section>
 
-        <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-medium text-slate-200">提前回复（模型思考期间的安抚语）</h3>
+        <section class="section">
+          <div class="section-head">
+            <h3 class="section-title">
+              提前回复
+              <HelpTip
+                text="模型思考期间的安抚语。启用后先占用一次被动回复告知用户，待模型给出结果时改用主动消息推送正式答案（受平台主动消息频控约束）。"
+              />
+            </h3>
             <ToggleField
               v-model="draft.early_reply_enabled"
               label="启用 early_reply_enabled"
@@ -421,27 +405,23 @@ const { draft } = useConfig()
               hint="避免群里一直留着「让我多想会儿」；平台限制 2 分钟内才能撤回，超时则保留原消息。若正式答复发送失败，会保留即时回复以免用户什么都看不到。"
             />
           </div>
-          <p class="field-hint mt-2">
-            启用后：先占用一次被动回复告知用户，待模型给出结果时改用
-            <span class="text-slate-300">主动消息</span>推送正式答案（受平台主动消息频控约束）。
-          </p>
-        </div>
+        </section>
 
         <!-- 承诺追问：提醒发出后没回应时，模型按常识决定何时再问，直到收口 -->
-        <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-medium text-slate-200">承诺追问</h3>
+        <section class="section">
+          <div class="section-head">
+            <h3 class="section-title">
+              承诺追问
+              <HelpTip
+                text="提醒发出后用户没有回应时，由模型按常识判断什么时候再问一次，直到用户明确说完成 / 延后 / 取消才收口。每次追问仍是一条正常的回复，受频控与人味节奏约束。关闭时提醒发完就结束，上限原样保留；达到上限后不再接受新的承诺。"
+              />
+            </h3>
             <ToggleField
               v-model="draft.commitment_enabled"
               label="启用 commitment_enabled"
               class="min-w-[12rem]"
             />
           </div>
-          <p class="mb-3 text-xs text-slate-500">
-            提醒发出后用户没有回应时，由模型按常识判断什么时候再问一次，
-            直到用户明确说<strong class="text-slate-300">完成 / 延后 / 取消</strong>才收口。
-            每次追问仍是一条正常的回复，受频控与人味节奏约束。
-          </p>
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <NumberField
               v-model="draft.commitment_max_open_per_member"
@@ -452,12 +432,6 @@ const { draft } = useConfig()
               hint="每人最多同时保留几条未收口承诺；1–50，默认 10"
             />
           </div>
-          <p v-if="!draft.commitment_enabled" class="field-hint mt-2">
-            已关闭：提醒发完就结束，不会再追问。上面的上限暂时不生效，但会原样保留。
-          </p>
-          <p v-else class="field-hint mt-2">
-            达到上限后不再接受新的承诺，先让用户把旧的收口（完成 / 延后 / 取消）。
-          </p>
-        </div>
+        </section>
   </div>
 </template>

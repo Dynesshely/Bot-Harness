@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import CopyButton from '@/components/CopyButton.vue'
+import HelpTip from '@/components/HelpTip.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ToggleField from '@/components/ToggleField.vue'
@@ -478,7 +479,6 @@ function setOverrideQpm(row: GroupOverride, value: string) {
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-sm font-semibold text-slate-200">策略配置</span>
         <StatusBadge :info="platformBadge" dot />
         <StatusBadge :info="triggerModeBadge(original?.trigger_mode)" />
         <StatusBadge :info="contextModeBadge(original?.context_mode)" />
@@ -505,7 +505,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
 
     <p
       v-if="error"
-      class="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200"
+      class="alert alert-error"
     >
       <AppIcon name="warning" :size="15" class="text-rose-400" />
       {{ error }}
@@ -514,15 +514,15 @@ function setOverrideQpm(row: GroupOverride, value: string) {
     <!-- 平台侧权限事实：不再用 .env 闸门，只做提示 -->
     <div
       v-if="original && original.platform && original.platform.known_groups > 0"
-      class="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3"
+      class="card px-4 py-3.5"
     >
       <div class="flex flex-wrap items-center gap-2">
         <AppIcon name="key" :size="16" class="text-sky-400" />
         <span class="text-sm font-medium text-slate-200">平台侧群权限</span>
         <StatusBadge :info="platformBadge" />
-        <span class="text-xs text-slate-500">
-          触发模式与上下文模式存在数据库里，直接生效；这里只展示平台实际会推送什么。
-        </span>
+        <HelpTip
+          text="触发模式与上下文模式存在数据库里，直接生效；这里只展示平台实际会推送什么。需要群管理员在 QQ 群设置里打开「接收所有消息」，机器人才会收到未 @ 它的消息。"
+        />
       </div>
       <div class="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
         <div v-if="fullAccessGroups.length" class="text-xs">
@@ -554,16 +554,15 @@ function setOverrideQpm(row: GroupOverride, value: string) {
           </ul>
         </div>
       </div>
-      <p class="mt-2 text-xs text-slate-500">
-        需要群管理员在 QQ 群设置里打开「接收所有消息」，机器人才会收到未 @ 它的消息。
-        <button type="button" class="link" @click="load">重新读取</button>
-      </p>
+      <div class="mt-2">
+        <button type="button" class="btn btn-sm" @click="load">重新读取平台权限</button>
+      </div>
     </div>
 
     <div
       v-for="warning in warnings"
       :key="warning"
-      class="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
+      class="alert alert-warn"
     >
       <AppIcon name="warning" :size="15" class="text-amber-400" />
       {{ warning }}
@@ -575,6 +574,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
         <h2 class="card-title">
           <AppIcon name="bolt" :size="16" class="text-sky-400" />
           触发模式（E1 / E2）
+          <HelpTip text="决定「要不要回复」：哪些群消息会触发机器人。" />
         </h2>
       </div>
       <div class="card-body grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -596,9 +596,9 @@ function setOverrideQpm(row: GroupOverride, value: string) {
               :value="option.value"
             />
             <span class="text-sm font-medium text-slate-100">{{ option.title }}</span>
+            <HelpTip :text="option.desc" :label="`${option.title} 说明`" />
             <span class="mono ml-auto text-slate-500">{{ option.value }}</span>
           </div>
-          <p class="mt-1.5 pl-6 text-xs leading-relaxed text-slate-400">{{ option.desc }}</p>
           <p
             v-if="option.value === 'all_messages' && limitedGroups.length > 0"
             class="mt-1.5 ml-6 flex items-start gap-1.5 text-xs text-amber-300"
@@ -616,6 +616,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
         <h2 class="card-title">
           <AppIcon name="users" :size="16" class="text-sky-400" />
           上下文模式（C1 / C2）
+          <HelpTip text="决定「回复时带多少历史」：每个成员各自一份，还是整群共享一份。" />
         </h2>
       </div>
       <div class="card-body grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -637,9 +638,9 @@ function setOverrideQpm(row: GroupOverride, value: string) {
               :value="option.value"
             />
             <span class="text-sm font-medium text-slate-100">{{ option.title }}</span>
+            <HelpTip :text="option.desc" :label="`${option.title} 说明`" />
             <span class="mono ml-auto text-slate-500">{{ option.value }}</span>
           </div>
-          <p class="mt-1.5 pl-6 text-xs leading-relaxed text-slate-400">{{ option.desc }}</p>
           <p
             v-if="option.value === 'shared' && limitedGroups.length > 0"
             class="mt-1.5 ml-6 flex items-start gap-1.5 text-xs text-amber-300"
@@ -658,14 +659,12 @@ function setOverrideQpm(row: GroupOverride, value: string) {
         <h2 class="card-title">
           <AppIcon name="inbox" :size="16" class="text-violet-400" />
           上下文范围（模型能看到多少）
+          <HelpTip
+            text="与触发模式解耦：「要不要回复」由触发模式决定，「模型能看到什么」由这里决定。可以让机器人只在被 @ 时开口，但仍然听得懂群里在聊什么。注意上下文模式的影响：每人独立（C1）下每个成员只「听得到」自己的发言，想让它听懂整个群需要配合整群共享（C2）；纳入旁观内容会明显增加 token 消耗，必要时调大「上下文最大轮次」。"
+          />
         </h2>
-        <span class="text-xs text-slate-500">与触发模式解耦</span>
       </div>
       <div class="card-body space-y-3">
-        <p class="text-xs text-slate-400">
-          「要不要回复」由触发模式决定，「模型能看到什么」由这里决定。两者相互独立 ——
-          可以让机器人只在被 @ 时开口，但仍然听得懂群里在聊什么。
-        </p>
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
           <label
             v-for="option in SCOPE_OPTIONS"
@@ -684,17 +683,12 @@ function setOverrideQpm(row: GroupOverride, value: string) {
                 class="accent-violet-500"
                 :value="option.value"
               />
-              <span class="text-sm font-medium text-slate-100">{{ option.title }}</span>
-              <span class="mono ml-auto text-slate-500">{{ option.value }}</span>
-            </div>
-            <p class="mt-1.5 pl-6 text-xs leading-relaxed text-slate-400">{{ option.desc }}</p>
-          </label>
+            <span class="text-sm font-medium text-slate-100">{{ option.title }}</span>
+            <HelpTip :text="option.desc" :label="`${option.title} 说明`" />
+            <span class="mono ml-auto text-slate-500">{{ option.value }}</span>
+          </div>
+        </label>
         </div>
-        <p class="field-hint">
-          注意上下文模式的影响：<b>每人独立（C1）</b>下每个成员只"听得到"自己的发言；
-          想让它听懂整个群，需要配合 <b>整群共享（C2）</b>。
-          纳入旁观内容会明显增加 token 消耗，必要时调大「上下文最大轮次」。
-        </p>
       </div>
     </section>
 
@@ -704,8 +698,10 @@ function setOverrideQpm(row: GroupOverride, value: string) {
         <h2 class="card-title">
           <AppIcon name="chatAlt" :size="16" class="text-sky-400" />
           引用回复
+          <HelpTip
+            text="默认偶尔引用（约 30%）。这是全局默认档位，每个群可以在「会话详情」里单独开关，下面的群卡片里也能改；按群覆盖沿用旧的布尔语义：开 = 引用（按全局档位概率），关 = 不引用。旧的 quote_reply 布尔仍可读写（true = occasionally，false = never）。主动消息（含后台手动发送）同样支持引用；升级前写入的老消息没有平台引用索引，无法被引用。"
+          />
         </h2>
-        <span class="text-xs text-slate-500">默认偶尔引用（约 30%）</span>
       </div>
       <div class="card-body space-y-3">
         <SelectMenu
@@ -715,12 +711,6 @@ function setOverrideQpm(row: GroupOverride, value: string) {
           :options="QUOTE_REPLY_MODE_OPTIONS"
           hint="每条回复按概率决定是否以「引用」形式挂在触发消息下面：never 0%、occasionally 约 30%、often 约 70%。即时回复（占位语）始终不引用。"
         />
-        <ul class="space-y-1 text-xs text-slate-400">
-          <li>· 这是全局默认档位；每个群可以在「会话详情」里单独开关，下面的群卡片里也能改。</li>
-          <li>· 按群覆盖沿用旧的布尔语义：开 = 引用（按全局档位概率），关 = 不引用。</li>
-          <li>· 旧的 quote_reply 布尔仍可读写（true = occasionally，false = never）。</li>
-          <li>· 主动消息（含后台手动发送）同样支持引用；升级前写入的老消息没有平台引用索引，无法被引用。</li>
-        </ul>
       </div>
     </section>
 
@@ -730,8 +720,10 @@ function setOverrideQpm(row: GroupOverride, value: string) {
         <h2 class="card-title">
           <AppIcon name="cpu" :size="16" class="text-violet-400" />
           与其他机器人共存
+          <HelpTip
+            text="默认允许。只有明确 @ 到我们的机器人消息才会触发回复；它平时的发言一律只记录、不接话。连续互回 5 次后会主动停下并等待真人插话，避免两个机器人无限对刷。我们自己发出的消息（平台回显）始终忽略，不会自问自答。"
+          />
         </h2>
-        <span class="text-xs text-slate-500">默认允许</span>
       </div>
       <div class="card-body space-y-3">
         <ToggleField
@@ -739,11 +731,6 @@ function setOverrideQpm(row: GroupOverride, value: string) {
           label="回复其他机器人的消息 reply_to_bots"
           hint="开启后，群里另一个机器人 @ 我们时会正常回复；关闭则只把它的发言记录进会话时间线，不回应。"
         />
-        <ul class="space-y-1 text-xs text-slate-400">
-          <li>· 只有明确 @ 到我们的机器人消息才会触发回复；它平时的发言一律只记录、不接话。</li>
-          <li>· 连续互回 5 次后会主动停下并等待真人插话，避免两个机器人无限对刷。</li>
-          <li>· 我们自己发出的消息（平台回显）始终忽略，不会自问自答。</li>
-        </ul>
       </div>
     </section>
 
@@ -752,12 +739,15 @@ function setOverrideQpm(row: GroupOverride, value: string) {
         <h2 class="card-title">
           <AppIcon name="shield" :size="16" class="text-sky-400" />
           名单与屏蔽词
+          <HelpTip text="一行一个；留空 = 不限制（管理员名单除外：留空 = 没有管理员）。" />
         </h2>
-        <span class="text-xs text-slate-500">一行一个，空 = 不限制</span>
       </div>
       <div class="card-body grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div>
-          <label class="label" for="allow-groups">群白名单 group_allowlist</label>
+          <div class="field-label">
+            <label class="label" for="allow-groups">群白名单 group_allowlist</label>
+            <span class="field-meta">{{ parseList(draft.group_allowlist).length }} 项</span>
+          </div>
           <textarea
             id="allow-groups"
             v-model="draft.group_allowlist"
@@ -765,10 +755,12 @@ function setOverrideQpm(row: GroupOverride, value: string) {
             placeholder="留空表示不限制；每行一个 group_openid"
             spellcheck="false"
           />
-          <p class="field-hint">已填 {{ parseList(draft.group_allowlist).length }} 项</p>
         </div>
         <div>
-          <label class="label" for="allow-members">成员白名单 member_allowlist</label>
+          <div class="field-label">
+            <label class="label" for="allow-members">成员白名单 member_allowlist</label>
+            <span class="field-meta">{{ parseList(draft.member_allowlist).length }} 项</span>
+          </div>
           <textarea
             id="allow-members"
             v-model="draft.member_allowlist"
@@ -776,10 +768,15 @@ function setOverrideQpm(row: GroupOverride, value: string) {
             placeholder="留空表示不限制；每行一个 member_openid"
             spellcheck="false"
           />
-          <p class="field-hint">已填 {{ parseList(draft.member_allowlist).length }} 项</p>
         </div>
         <div>
-          <label class="label" for="admin-openids">管理员 OpenID admin_openids</label>
+          <div class="field-label">
+            <label class="label" for="admin-openids">管理员 OpenID admin_openids</label>
+            <HelpTip
+              text="列在这里的人可以使用管理员专属能力（目前是容器内执行 run_shell）。留空 = 没有管理员，不是「不限制」。填 member_openid 只在该群生效，建议用 user_openid。管理员还可以在对话里让 AI 读写本节以外的运行配置（工具 settings_read / settings_write）；密钥与这份名单本身只能在这里改。"
+            />
+            <span class="field-meta">{{ parseList(draft.admin_openids).length }} 项</span>
+          </div>
           <textarea
             id="admin-openids"
             v-model="draft.admin_openids"
@@ -787,19 +784,12 @@ function setOverrideQpm(row: GroupOverride, value: string) {
             placeholder="每行一个 OpenID，建议填 user_openid（跨群稳定）"
             spellcheck="false"
           />
-          <p class="field-hint">
-            已填 {{ parseList(draft.admin_openids).length }} 项。
-            列在这里的人可以使用管理员专属能力（目前是容器内执行 <span class="mono">run_shell</span>）。
-            <strong class="text-slate-300">留空 = 没有管理员</strong>，不是"不限制"。
-            填 <span class="mono">member_openid</span> 只在该群生效，建议用
-            <span class="mono">user_openid</span>。
-            管理员还可以在对话里让 AI 读写本节以外的运行配置（工具
-            <span class="mono">settings_read</span> / <span class="mono">settings_write</span>）；
-            密钥与这份名单本身只能在这里改。
-          </p>
         </div>
         <div>
-          <label class="label" for="blocked">屏蔽词 blocked_keywords</label>
+          <div class="field-label">
+            <label class="label" for="blocked">屏蔽词 blocked_keywords</label>
+            <span class="field-meta">{{ parseList(draft.blocked_keywords).length }} 项</span>
+          </div>
           <textarea
             id="blocked"
             v-model="draft.blocked_keywords"
@@ -807,7 +797,6 @@ function setOverrideQpm(row: GroupOverride, value: string) {
             placeholder="每行一个关键词；命中后不回复"
             spellcheck="false"
           />
-          <p class="field-hint">已填 {{ parseList(draft.blocked_keywords).length }} 项</p>
         </div>
       </div>
     </section>
@@ -863,7 +852,7 @@ function setOverrideQpm(row: GroupOverride, value: string) {
           <article
             v-for="{ row, index } in overrideCards"
             :key="index"
-            class="rounded-xl border border-slate-800 bg-slate-950/40 p-3"
+            class="tile p-3 sm:p-4"
             :class="row.group_openid.trim() ? '' : 'border-rose-500/50'"
           >
             <header class="flex flex-wrap items-start justify-between gap-2">

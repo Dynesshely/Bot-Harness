@@ -8,22 +8,22 @@ const toasts = useToasts()
 
 const STYLES: Record<ToastType, { wrap: string; icon: string; name: string }> = {
   success: {
-    wrap: 'border-emerald-500/40 bg-emerald-950/90 text-emerald-100',
+    wrap: 'border-emerald-500/40 bg-slate-900/95 text-slate-100',
     icon: 'text-emerald-400',
     name: 'check',
   },
   error: {
-    wrap: 'border-rose-500/40 bg-rose-950/90 text-rose-100',
+    wrap: 'border-rose-500/50 bg-slate-900/95 text-slate-100',
     icon: 'text-rose-400',
     name: 'warning',
   },
   warn: {
-    wrap: 'border-amber-500/40 bg-amber-950/90 text-amber-100',
+    wrap: 'border-amber-500/40 bg-slate-900/95 text-slate-100',
     icon: 'text-amber-400',
     name: 'warning',
   },
   info: {
-    wrap: 'border-sky-500/40 bg-sky-950/90 text-sky-100',
+    wrap: 'border-sky-500/40 bg-slate-900/95 text-slate-100',
     icon: 'text-sky-400',
     name: 'inbox',
   },
@@ -50,7 +50,7 @@ const visible = computed(() =>
         <div
           v-for="item in visible"
           :key="item.id"
-          class="pointer-events-auto flex items-start gap-2.5 rounded-lg border px-3 py-2.5 shadow-lg backdrop-blur"
+          class="pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 shadow-xl backdrop-blur"
           :class="item.style.wrap"
         >
           <span :class="item.style.icon" class="mt-0.5">

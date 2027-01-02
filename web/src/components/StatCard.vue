@@ -25,19 +25,28 @@ const TONE: Record<string, string> = {
 
 const valueClass = computed(() => [
   TONE[props.tone] ?? TONE.default,
-  props.mono ? 'font-mono text-base' : '',
+  props.mono ? 'font-mono text-base tracking-normal' : '',
 ])
 </script>
 
 <template>
-  <div class="card px-4 py-3">
-    <div class="flex items-center justify-between gap-2">
+  <div class="card group px-4 py-3.5 transition-colors hover:border-slate-700">
+    <div class="flex items-start justify-between gap-2">
       <span class="truncate text-xs font-medium text-slate-400">{{ label }}</span>
-      <AppIcon v-if="icon" :name="icon" :size="15" class="text-slate-500" />
+      <span
+        v-if="icon"
+        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-slate-400 transition-colors group-hover:text-sky-300"
+      >
+        <AppIcon :name="icon" :size="15" />
+      </span>
     </div>
-    <p class="mt-1 truncate text-lg font-semibold tabular-nums" :class="valueClass" :title="value">
+    <p
+      class="mt-2 truncate text-xl font-semibold tracking-tight tabular-nums"
+      :class="valueClass"
+      :title="value"
+    >
       {{ value }}
     </p>
-    <p v-if="hint" class="mt-0.5 truncate text-xs text-slate-500" :title="hint">{{ hint }}</p>
+    <p v-if="hint" class="mt-1 truncate text-xs text-slate-500" :title="hint">{{ hint }}</p>
   </div>
 </template>
