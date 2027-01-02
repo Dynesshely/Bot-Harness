@@ -85,34 +85,45 @@ let refreshInflight: Promise<boolean> | null = null
  * Try the rotating refresh-token endpoint once. All concurrent 401s share the
  * same request; the server rotates both cookies and rejects replay.
  */
+async function performRefresh(): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_BASE}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+    if (response.status >= 400) return false
+    const raw = await response.text()
+    let parsed: unknown = null
+    if (raw) {
+      try {
+        parsed = JSON.parse(raw)
+      } catch {
+        parsed = null
+      }
+    }
+    if (!isOkEnvelope(parsed)) return false
+    const data = (parsed as OkEnvelope<{ authenticated?: boolean }>).data
+    return Boolean(data?.authenticated)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Try the rotating refresh-token endpoint once. All concurrent 401s in this
+ * tab share one request; Web Locks serialize refreshes across tabs so two tabs
+ * do not rotate the same one-time refresh token against each other.
+ */
 export function refreshAuthSession(): Promise<boolean> {
   if (refreshInflight) return refreshInflight
-  refreshInflight = (async () => {
-    try {
-      const response = await fetch(`${API_BASE}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json' },
-      })
-      if (response.status >= 400) return false
-      const raw = await response.text()
-      let parsed: unknown = null
-      if (raw) {
-        try {
-          parsed = JSON.parse(raw)
-        } catch {
-          parsed = null
-        }
-      }
-      if (!isOkEnvelope(parsed)) return false
-      const data = (parsed as OkEnvelope<{ authenticated?: boolean }>).data
-      return Boolean(data?.authenticated)
-    } catch {
-      return false
-    } finally {
-      refreshInflight = null
-    }
-  })()
+  const lockManager = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  const pending = lockManager
+    ? lockManager.request('bot-harness-auth-refresh', () => performRefresh())
+    : performRefresh()
+  refreshInflight = pending.finally(() => {
+    refreshInflight = null
+  })
   return refreshInflight
 }
 

@@ -535,6 +535,7 @@ onMounted(() => void load())
 
 const { enabled: liveRefresh } = useLiveRefresh(() => void load(true), {
   pollIntervalMs: 5000,
+  events: ['message', 'tool', 'log'],
   // 只对当前会话相关的事件触发刷新，避免全站任意一条消息都重拉。
   shouldRefresh: (event) => {
     try {

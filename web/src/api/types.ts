@@ -808,7 +808,7 @@ export interface LogList {
  * SSE 事件流
  * ------------------------------------------------------------------ */
 
-export type SseEventName = 'status' | 'message' | 'log' | 'ws' | 'ping'
+export type SseEventName = 'status' | 'message' | 'log' | 'tool' | 'ws' | 'ping'
 
 export interface WsEventPayload {
   state: string

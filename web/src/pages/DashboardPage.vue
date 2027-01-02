@@ -95,6 +95,7 @@ interface StreamEvent {
 const FILTERS: { value: 'all' | SseEventName; label: string }[] = [
   { value: 'all', label: '全部' },
   { value: 'message', label: '消息' },
+  { value: 'tool', label: '工具' },
   { value: 'log', label: '日志' },
   { value: 'ws', label: 'WS' },
   { value: 'status', label: '状态' },
@@ -145,6 +146,10 @@ function summarize(name: SseEventName, payload: unknown): string {
     case 'log': {
       const item = payload as LogItem
       return `[${(item?.level ?? '').toUpperCase()}] ${item?.component ?? '-'} · ${item?.message ?? ''}`
+    }
+    case 'tool': {
+      const item = payload as { tool?: string; status?: string; latency_ms?: number; conversation_id?: string }
+      return `工具 ${item?.tool ?? '?'} · ${item?.status ?? '?'} · ${item?.latency_ms ?? '-'}ms`
     }
     case 'ws': {
       const item = payload as WsEventPayload
