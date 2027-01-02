@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
@@ -64,6 +64,11 @@ function navLinks(wrapper: ReturnType<typeof mount>) {
   return wrapper.findAll('a.nav-link')
 }
 
+// 侧栏折叠 / 密度是持久化偏好：每个用例从「默认展开 + 舒适密度」开始。
+beforeEach(() => {
+  localStorage.clear()
+})
+
 describe('AppLayout 侧边栏', () => {
   it('真路由下每个入口都渲染，顺序与文案与 NAV 一致', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -84,6 +89,7 @@ describe('AppLayout 侧边栏', () => {
     // 侧栏品牌（产品名统一为 Bot Harness，别在改文案时回退）
     expect(wrapper.find('aside').text()).toContain('Bot Harness')
     expect(wrapper.find('aside').text()).not.toContain('QQ AI 机器人')
+    wrapper.unmount()
   })
 
   it('设置了子页面时，父入口保持高亮', async () => {
@@ -97,6 +103,7 @@ describe('AppLayout 侧边栏', () => {
     // 顶栏标题取当前二级页的 meta.title
     expect(wrapper.find('h1').text()).toBe('回复与人味')
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('[nav]'), expect.anything())
+    wrapper.unmount()
   })
 
   it('窄屏：侧栏默认收起，点「打开导航」后滑出（class 断言）', async () => {
@@ -122,6 +129,7 @@ describe('AppLayout 侧边栏', () => {
     await overlay.trigger('click')
     expect(aside.classes()).toContain('-translate-x-full')
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('[nav]'), expect.anything())
+    wrapper.unmount()
   })
 
   it('路由被改名后只跳过缺失入口并告警，不会整页白屏', () => {
@@ -160,5 +168,80 @@ describe('AppLayout 侧边栏', () => {
     }
     // 外壳仍然渲染出来了（不是白屏）
     expect(wrapper.find('h1').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('侧边栏可折叠成图标轨，偏好写进 localStorage', async () => {
+    await appRouter.push('/')
+    const wrapper = mountLayout(appRouter)
+
+    const aside = wrapper.find('aside')
+    expect(aside.classes()).toContain('lg:w-64')
+    expect(localStorage.getItem('bh.sidebar.collapsed')).toBeNull()
+
+    const toggle = wrapper.find('button[aria-label="收起侧边栏"]')
+    expect(toggle.exists()).toBe(true)
+    await toggle.trigger('click')
+    expect(aside.classes()).toContain('lg:w-[4.5rem]')
+    expect(aside.classes()).not.toContain('lg:w-64')
+    expect(localStorage.getItem('bh.sidebar.collapsed')).toBe('1')
+    // 折叠后文案仍在 DOM 里（只是 sr-only），入口一个不少。
+    expect(navLinks(wrapper)).toHaveLength(NAV_LABELS.length)
+    expect(wrapper.find('button[aria-label="展开侧边栏"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('信息密度可切换，并写到根节点的 data-density', async () => {
+    await appRouter.push('/')
+    const wrapper = mountLayout(appRouter)
+    expect(wrapper.attributes('data-density')).toBe('comfortable')
+    await wrapper.find('button[aria-label="切换到紧凑密度"]').trigger('click')
+    expect(wrapper.attributes('data-density')).toBe('compact')
+    expect(localStorage.getItem('bh.density')).toBe('compact')
+    wrapper.unmount()
+  })
+})
+
+describe('AppLayout 命令面板', () => {
+  it('默认关闭；⌘K / Ctrl+K 打开，Esc 关闭', async () => {
+    await appRouter.push('/')
+    const wrapper = mountLayout(appRouter)
+    expect(document.querySelector('[aria-label="命令面板"]')).toBeNull()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+    await wrapper.vm.$nextTick()
+    const dialog = document.querySelector('[aria-label="命令面板"]')
+    expect(dialog).not.toBeNull()
+    // 侧栏页面 + 设置二级页 + 动作都在里面
+    const options = document.querySelectorAll('[role="option"]')
+    expect(options.length).toBeGreaterThan(NAV_LABELS.length)
+    expect(dialog?.textContent).toContain('模型与提示词')
+    expect(dialog?.textContent).toContain('刷新运行状态')
+
+    // 面板的按键处理挂在面板根节点上：事件从输入框冒泡过去。
+    document
+      .querySelector('input[aria-label="搜索命令"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(document.querySelector('[aria-label="命令面板"]')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('面板里选中页面会真的导航过去', async () => {
+    await appRouter.push('/')
+    const wrapper = mountLayout(appRouter)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
+    await wrapper.vm.$nextTick()
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="搜索命令"]')
+    expect(input).not.toBeNull()
+    input!.value = '长期记忆'
+    input!.dispatchEvent(new Event('input', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    const options = [...document.querySelectorAll('[role="option"]')]
+    expect(options).toHaveLength(1)
+    ;(options[0] as HTMLElement).click()
+    // 路由组件是懒加载的：等导航真正落地，而不是只刷一遍微任务。
+    await vi.waitFor(() => expect(appRouter.currentRoute.value.name).toBe('memories'))
+    wrapper.unmount()
   })
 })

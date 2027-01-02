@@ -32,7 +32,7 @@ const { draft } = useConfig()
               />
             </div>
           </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             <NumberField
               v-model="draft.proactive_ratio"
               label="每条额度需要多少人类消息 proactive_ratio"
@@ -83,7 +83,7 @@ const { draft } = useConfig()
               class="min-w-[12rem]"
             />
           </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             <NumberField
               v-model="draft.tasks_max_per_member"
               label="每人待发上限 tasks_max_per_member"

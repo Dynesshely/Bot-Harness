@@ -32,7 +32,7 @@ const { draft } = useConfig()
               class="min-w-[10rem]"
             />
           </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             <NumberField
               v-model="draft.tools_max_steps"
               label="最多轮次 tools_max_steps"
@@ -74,7 +74,7 @@ const { draft } = useConfig()
               />
             </div>
           </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             <SelectMenu
               id="cfg-search-provider"
               v-model="draft.web_search_provider"
@@ -125,7 +125,7 @@ const { draft } = useConfig()
               class="min-w-[10rem]"
             />
           </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             <NumberField
               v-model="draft.memory_inject_max"
               label="每次注入条数 memory_inject_max"
@@ -222,7 +222,7 @@ const { draft } = useConfig()
             />
           </div>
           <div
-            class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3"
             :class="draft.human_status_enabled ? '' : 'opacity-60'"
           >
             <NumberField

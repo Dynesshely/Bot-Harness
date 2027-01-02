@@ -653,6 +653,41 @@ describe('一级页面挂载冒烟', () => {
     wrapper.unmount()
   })
 
+  it('会话列表：点行打开速览（窄屏为弹窗），关闭后消失', async () => {
+    api.conversations.get.mockResolvedValue({
+      ...conversationsFixture.items[0],
+      messages: [
+        {
+          id: 1,
+          role: 'user',
+          kind: 'normal',
+          speaker: '测试成员',
+          content: '帮我看下这个报错',
+          created_at: '2026-07-21T09:58:00Z',
+        },
+      ],
+    })
+    const wrapper = await mountRoute(ConversationsPage, '/conversations')
+    await wrapper.find('tbody tr').trigger('click')
+    await flushPromises()
+
+    expect(api.conversations.get).toHaveBeenCalledWith('conv-1', { limit: 8 })
+    // jsdom 没有 matchMedia → 走窄屏分支：速览在弹窗里（Teleport 到 body）。
+    expect(document.body.textContent).toContain('会话速览')
+    expect(document.body.textContent).toContain('帮我看下这个报错')
+
+    const close = Array.from(document.querySelectorAll('button')).find(
+      (button) => button.getAttribute('aria-label') === '关闭预览',
+    )
+    expect(close, '速览里没有关闭按钮').toBeTruthy()
+    close?.click()
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('会话速览')
+    expect(unexpected(consoleErrors)).toEqual([])
+    expect(unexpected(consoleWarns)).toEqual([])
+    wrapper.unmount()
+  })
+
   it('消息记录：状态筛选包含「命令」（command）', async () => {
     const wrapper = await mountRoute(MessagesPage, '/messages')
     // 自定义下拉：选项在展开后的 listbox 里

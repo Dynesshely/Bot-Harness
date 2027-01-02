@@ -6,6 +6,7 @@ import PaginationBar from '@/components/PaginationBar.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import CopyButton from '@/components/CopyButton.vue'
+import TableSkeleton from '@/components/TableSkeleton.vue'
 import { isAbortError, messagesApi, toMessage } from '@/api'
 import type { MessageDirection, MessageItem, MessageQuery, MessageStatus } from '@/api/types'
 import { directionBadge, messageStatusBadge, sceneBadge } from '@/utils/badges'
@@ -201,6 +202,8 @@ const activeFilterCount = computed(
         title="没有匹配的消息"
         hint="调整关键词、方向或时间范围后重试。"
       />
+
+      <TableSkeleton v-else-if="loading && items.length === 0" :columns="6" />
 
       <div v-else class="table-wrap scroll-y sticky-head">
         <table class="table-base">

@@ -2,17 +2,20 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import ConversationPeek from '@/components/ConversationPeek.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import CopyButton from '@/components/CopyButton.vue'
+import TableSkeleton from '@/components/TableSkeleton.vue'
 import { conversationsApi, isAbortError, mergeApi, toMessage } from '@/api'
 import type {
   Conversation,
   ConversationQuery,
   ConversationScene,
+  ConversationDetail,
   MergeableGroup,
   MergeGroupResult,
 } from '@/api/types'
@@ -170,11 +173,17 @@ function resetFilters() {
 
 onMounted(() => {
   void load()
+  if (typeof window.matchMedia === 'function') {
+    wideQuery = window.matchMedia('(min-width: 1280px)')
+    syncWide()
+    wideQuery.addEventListener?.('change', syncWide)
+  }
 })
 
 onBeforeUnmount(() => {
   if (loadTimer !== null) window.clearTimeout(loadTimer)
   controller?.abort()
+  wideQuery?.removeEventListener?.('change', syncWide)
 })
 
 async function confirmClearOne() {
@@ -224,6 +233,39 @@ async function confirmClearAll() {
 const activeFilterCount = computed(
   () => [q.value.trim(), scene.value, enabledFilter.value].filter(Boolean).length,
 )
+
+/* ---------------- 速览（主从布局） ---------------- */
+const peekTarget = ref<Conversation | null>(null)
+const peekDetail = ref<ConversationDetail | null>(null)
+const peekLoading = ref(false)
+const peekError = ref('')
+/** 宽屏把速览放在表格右侧，窄屏退化成弹窗。 */
+const isWide = ref(false)
+let wideQuery: MediaQueryList | null = null
+
+function syncWide() {
+  isWide.value = Boolean(wideQuery?.matches)
+}
+
+async function peek(item: Conversation) {
+  peekTarget.value = item
+  peekDetail.value = null
+  peekError.value = ''
+  peekLoading.value = true
+  try {
+    peekDetail.value = await conversationsApi.get(item.id, { limit: 8 })
+  } catch (err) {
+    peekError.value = toMessage(err)
+  } finally {
+    peekLoading.value = false
+  }
+}
+
+function closePeek() {
+  peekTarget.value = null
+  peekDetail.value = null
+  peekError.value = ''
+}
 </script>
 
 <template>
@@ -318,13 +360,17 @@ const activeFilterCount = computed(
         {{ error }}
       </p>
 
+      <div class="flex min-h-0 flex-1">
       <EmptyState
         v-if="!loading && items.length === 0"
+        class="flex-1"
         title="没有匹配的会话"
         hint="机器人收到消息后会自动创建会话；可尝试调整搜索条件。"
       />
 
-      <div v-else class="table-wrap scroll-y sticky-head">
+      <TableSkeleton v-else-if="loading && items.length === 0" class="flex-1" :columns="6" />
+
+      <div v-else class="table-wrap scroll-y sticky-head flex-1">
         <table class="table-base">
           <thead>
             <tr>
@@ -341,8 +387,14 @@ const activeFilterCount = computed(
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in items" :key="item.id" class="row-hover">
-              <td class="td">
+            <tr
+              v-for="item in items"
+              :key="item.id"
+              class="row-hover cursor-pointer"
+              :class="peekTarget?.id === item.id ? 'bg-sky-500/5' : ''"
+              @click="peek(item)"
+            >
+              <td class="td" @click.stop>
                 <RouterLink
                   class="link mono"
                   :to="{ name: 'conversation-detail', params: { id: item.id } }"
@@ -381,7 +433,7 @@ const activeFilterCount = computed(
               <td class="td whitespace-nowrap" :title="item.last_active_at ?? ''">
                 {{ formatRelative(item.last_active_at) }}
               </td>
-              <td class="td">
+              <td class="td" @click.stop>
                 <div class="flex flex-wrap items-center justify-end gap-1.5">
                   <RouterLink
                     class="btn btn-sm"
@@ -412,6 +464,25 @@ const activeFilterCount = computed(
         </table>
       </div>
 
+      <!-- 速览：宽屏固定在右侧 -->
+      <aside
+        v-if="peekTarget && isWide"
+        class="hidden w-80 shrink-0 border-l border-slate-800/80 xl:flex"
+        aria-label="会话速览"
+      >
+        <ConversationPeek
+          class="w-full"
+          :conversation="peekTarget"
+          :detail="peekDetail"
+          :loading="peekLoading"
+          :error="peekError"
+          @close="closePeek"
+          @toggle="toggleEnabled(peekTarget)"
+          @clear="clearTarget = peekTarget"
+        />
+      </aside>
+      </div>
+
       <div class="shrink-0 border-t border-slate-800 px-4 py-3">
         <PaginationBar
           v-model:page="page"
@@ -422,6 +493,26 @@ const activeFilterCount = computed(
     </section>
 
     <!-- 合并同群会话 -->
+    <!-- 速览：窄屏用弹窗 -->
+    <ModalDialog
+      :open="peekTarget !== null && !isWide"
+      title="会话速览"
+      width="max-w-lg"
+      @close="closePeek"
+    >
+      <ConversationPeek
+        v-if="peekTarget"
+        class="h-[60vh]"
+        :conversation="peekTarget"
+        :detail="peekDetail"
+        :loading="peekLoading"
+        :error="peekError"
+        @close="closePeek"
+        @toggle="toggleEnabled(peekTarget)"
+        @clear="clearTarget = peekTarget"
+      />
+    </ModalDialog>
+
     <ModalDialog
       :open="mergeOpen"
       title="合并同群会话"

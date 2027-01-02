@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
+import TableSkeleton from '@/components/TableSkeleton.vue'
 import type { SelectMenuOption } from '@/components/selectMenu'
 import { auditApi, toMessage } from '@/api'
 import type { AdminAuditEntry } from '@/api'
@@ -119,6 +120,7 @@ onMounted(() => load(false))
       <div v-if="items.length === 0 && !loading" class="px-4 py-10 text-center text-xs text-slate-500">
         没有符合条件的审计记录。
       </div>
+      <TableSkeleton v-else-if="loading && items.length === 0" :columns="4" />
       <div v-else class="divide-y divide-slate-800">
         <div v-for="item in items" :key="item.id" class="px-4 py-3">
           <div class="flex flex-wrap items-center gap-2">

@@ -6,6 +6,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import HelpTip from '@/components/HelpTip.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import SelectMenu from '@/components/SelectMenu.vue'
+import TableSkeleton from '@/components/TableSkeleton.vue'
 import { conversationsApi, expressionsApi, groupsApi, isAbortError, toMessage } from '@/api'
 import type { Conversation, ExpressionItem, ExpressionQuery } from '@/api/types'
 import { toast } from '@/composables/useToast'
@@ -409,6 +410,8 @@ async function add() {
         title="还没有表达方式"
         hint="开启「表达方式」后，机器人会从群聊里学习；你也可以在上面手工加一条。"
       />
+
+      <TableSkeleton v-else-if="loading && items.length === 0" :columns="6" />
 
       <div v-else class="table-wrap scroll-y sticky-head">
         <table class="table-base">

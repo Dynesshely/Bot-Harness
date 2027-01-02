@@ -368,84 +368,112 @@ provideConfig({
 
 /** 设置页的子页面（嵌套路由）。 */
 const SECTIONS = [
-  { to: '/settings/provider', label: '模型与提示词', icon: 'cpu' },
-  { to: '/settings/reply', label: '回复与人味', icon: 'chat' },
-  { to: '/settings/capability', label: '能力', icon: 'bolt' },
-  { to: '/settings/proactive', label: '主动消息', icon: 'clock' },
-  { to: '/settings/connection', label: '接入与运维', icon: 'key' },
-  { to: '/settings/system', label: '系统与诊断', icon: 'cog' },
+  { to: '/settings/provider', label: '模型与提示词', icon: 'cpu', group: '生成' },
+  { to: '/settings/reply', label: '回复与人味', icon: 'chat', group: '生成' },
+  { to: '/settings/capability', label: '能力', icon: 'bolt', group: '能力' },
+  { to: '/settings/proactive', label: '主动消息', icon: 'clock', group: '能力' },
+  { to: '/settings/connection', label: '接入与运维', icon: 'key', group: '运行' },
+  { to: '/settings/system', label: '系统与诊断', icon: 'cog', group: '运行' },
 ] as const
+
+type Section = (typeof SECTIONS)[number]
+
+/** 左侧导航的分组：同一 group 的二级页必须相邻（顺序即展示顺序）。 */
+const SECTION_GROUPS = SECTIONS.reduce<{ label: string; items: Section[] }[]>((groups, item) => {
+  const last = groups[groups.length - 1]
+  if (last && last.label === item.group) last.items.push(item)
+  else groups.push({ label: item.group, items: [item] })
+  return groups
+}, [])
+
+const dirtyCount = computed(() => Object.keys(patch.value).length)
 
 </script>
 
 <template>
-  <div class="space-y-4">
-    <nav class="flex flex-wrap gap-1 rounded-2xl border border-slate-800/90 bg-slate-900/60 p-1">
-      <RouterLink
-        v-for="item in SECTIONS"
-        :key="item.to"
-        :to="item.to"
-        class="settings-tab"
-        active-class="settings-tab-active"
+  <div class="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+    <!-- 左侧垂直导航：宽屏固定在内容区左侧，窄屏收成一条横向可滚动的目录 -->
+    <aside class="mb-4 lg:sticky lg:top-6 lg:mb-0">
+      <nav
+        aria-label="设置分组"
+        class="flex gap-1 overflow-x-auto rounded-2xl border border-slate-800/90 bg-slate-900/60 p-1.5 scrollbar-thin lg:flex-col lg:gap-0.5 lg:overflow-visible"
       >
-        <AppIcon :name="item.icon" :size="14" />
-        {{ item.label }}
-      </RouterLink>
-    </nav>
+        <template v-for="(group, index) in SECTION_GROUPS" :key="group.label">
+          <p
+            class="nav-group-label hidden lg:block"
+            :class="index === 0 ? 'lg:pt-1' : ''"
+          >
+            {{ group.label }}
+          </p>
+          <RouterLink
+            v-for="item in group.items"
+            :key="item.to"
+            :to="item.to"
+            class="settings-nav-item"
+            active-class="settings-nav-item-active"
+          >
+            <AppIcon :name="item.icon" :size="16" />
+            <span>{{ item.label }}</span>
+          </RouterLink>
+        </template>
+      </nav>
+    </aside>
 
-    <p v-if="error" class="alert alert-error text-sm">
-      {{ error }}
-    </p>
+    <div class="min-w-0 space-y-4">
+      <p v-if="error" class="alert alert-error text-sm">
+        {{ error }}
+      </p>
 
-    <div
-      v-if="restartRequired.length > 0"
-      class="alert alert-warn"
-    >
-      <AppIcon name="warning" :size="15" class="mt-0.5 text-amber-400" />
-      <span>
-        配置已保存，但以下字段需要重启服务后才会完全生效：
-        <span class="mono">{{ restartRequired.join('、') }}</span>
-      </span>
-    </div>
+      <div
+        v-if="restartRequired.length > 0"
+        class="alert alert-warn"
+      >
+        <AppIcon name="warning" :size="15" class="mt-0.5 text-amber-400" />
+        <span>
+          配置已保存，但以下字段需要重启服务后才会完全生效：
+          <span class="mono">{{ restartRequired.join('、') }}</span>
+        </span>
+      </div>
 
-    <p v-if="loading" class="py-10 text-center text-sm text-slate-500">加载中…</p>
-    <RouterView v-else />
+      <p v-if="loading" class="py-10 text-center text-sm text-slate-500">加载中…</p>
+      <RouterView v-else />
 
-    <p
-      v-if="validationError"
-      class="alert alert-error"
-    >
-      <AppIcon name="warning" :size="15" class="mt-0.5 text-rose-400" />
-      <span>{{ validationError }}（保存已禁用）</span>
-    </p>
+      <p
+        v-if="validationError"
+        class="alert alert-error"
+      >
+        <AppIcon name="warning" :size="15" class="mt-0.5 text-rose-400" />
+        <span>{{ validationError }}（保存已禁用）</span>
+      </p>
 
-    <div
-      class="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700/80 bg-slate-900/95 px-4 py-2.5 shadow-2xl backdrop-blur"
-    >
-      <span class="flex items-center gap-2 text-xs" :class="dirty ? 'text-amber-300' : 'text-slate-500'">
-        <span
-          class="h-2 w-2 rounded-full"
-          :class="dirty ? 'bg-amber-400 pulse-dot' : 'bg-emerald-400/70'"
-          aria-hidden="true"
-        />
-        {{ dirty ? '有改动尚未保存' : '所有配置均已保存' }}
-      </span>
-      <div class="flex items-center gap-2">
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="!dirty || saving" @click="discard">
-          放弃修改
-        </button>
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="loading || saving" @click="reloadWithGuard">
-          <AppIcon name="refresh" :size="14" />
-          重新加载
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary btn-sm"
-          :disabled="!dirty || saving || !!validationError"
-          @click="save"
-        >
-          {{ saving ? '保存中…' : '保存修改' }}
-        </button>
+      <div
+        class="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700/80 bg-slate-900/95 px-4 py-2.5 shadow-2xl backdrop-blur"
+      >
+        <span class="flex items-center gap-2 text-xs" :class="dirty ? 'text-amber-300' : 'text-slate-500'">
+          <span
+            class="h-2 w-2 rounded-full"
+            :class="dirty ? 'bg-amber-400 pulse-dot' : 'bg-emerald-400/70'"
+            aria-hidden="true"
+          />
+          {{ dirty ? `${dirtyCount} 项改动尚未保存` : '所有配置均已保存' }}
+        </span>
+        <div class="flex items-center gap-2">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="!dirty || saving" @click="discard">
+            放弃修改
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="loading || saving" @click="reloadWithGuard">
+            <AppIcon name="refresh" :size="14" />
+            重新加载
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            :disabled="!dirty || saving || !!validationError"
+            @click="save"
+          >
+            {{ saving ? '保存中…' : '保存修改' }}
+          </button>
+        </div>
       </div>
     </div>
   </div>

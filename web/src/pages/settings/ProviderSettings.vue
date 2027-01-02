@@ -114,8 +114,8 @@ const modelSelectOptions = computed(() => {
           <HelpTip text="端点、密钥与模型名都只存在数据库里（.env 已不再读取）。" />
         </h3>
       </div>
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <div class="sm:col-span-2 xl:col-span-3">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        <div class="sm:col-span-2 2xl:col-span-3">
           <div class="field-label">
             <label class="label" for="cfg-base-url">模型端点 openai_base_url</label>
             <HelpTip
@@ -132,7 +132,7 @@ const modelSelectOptions = computed(() => {
           />
         </div>
 
-        <div class="sm:col-span-2 xl:col-span-3">
+        <div class="sm:col-span-2 2xl:col-span-3">
           <div class="field-label">
             <label class="label" for="cfg-api-key">模型 API Key openai_api_key</label>
             <HelpTip
@@ -164,7 +164,7 @@ const modelSelectOptions = computed(() => {
           </div>
         </div>
 
-        <div class="sm:col-span-2 xl:col-span-3">
+        <div class="sm:col-span-2 2xl:col-span-3">
           <div class="field-label">
             <label class="label" for="cfg-model">模型 model</label>
             <HelpTip
@@ -246,7 +246,7 @@ const modelSelectOptions = computed(() => {
         </span>
       </button>
       <div v-show="modelParamsOpen" class="px-4 pb-4 sm:px-5 sm:pb-5">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           <NumberField
             v-model="draft.temperature"
             label="采样温度 temperature"
