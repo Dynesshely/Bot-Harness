@@ -53,6 +53,8 @@ const (
 	PermActionsWrite        = "actions.write"
 	PermAuditRead           = "audit.read"
 	PermAdminsManage        = "admins.manage"
+	PermDataExport          = "data.export"
+	PermDataDelete          = "data.delete"
 )
 
 var allPermissions = []string{
@@ -62,7 +64,7 @@ var allPermissions = []string{
 	PermMemoriesRead, PermMemoriesWrite, PermExpressionsRead, PermExpressionsWrite,
 	PermAffectRead, PermAffectWrite, PermJoinRead, PermCommitmentsRead, PermCommitmentsWrite,
 	PermTasksRead, PermTasksWrite, PermGroupsRead, PermGroupsWrite, PermMediaRead,
-	PermActionsWrite, PermAuditRead, PermAdminsManage,
+	PermActionsWrite, PermAuditRead, PermAdminsManage, PermDataExport, PermDataDelete,
 }
 
 var rolePermissions = map[string]map[string]bool{
@@ -86,7 +88,7 @@ var rolePermissions = map[string]map[string]bool{
 		PermMemoriesRead, PermMemoriesWrite, PermExpressionsRead, PermExpressionsWrite,
 		PermAffectRead, PermAffectWrite, PermJoinRead, PermCommitmentsRead, PermCommitmentsWrite,
 		PermTasksRead, PermTasksWrite, PermGroupsRead, PermGroupsWrite, PermMediaRead,
-		PermActionsWrite, PermAuditRead,
+		PermActionsWrite, PermAuditRead, PermDataExport, PermDataDelete,
 	),
 }
 

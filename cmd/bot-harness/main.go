@@ -458,6 +458,22 @@ func maintenance(ctx context.Context, log *slog.Logger, st *store.Store, d *core
 			if n, err := st.PruneExpiredHumanStatuses(ctx, time.Now()); err == nil && n > 0 {
 				log.Debug("pruned expired human statuses", "component", "maintenance", "count", n)
 			}
+			now := time.Now()
+			if n, err := st.PruneRecordsBefore(ctx, now.AddDate(0, 0, -90).Format(time.RFC3339)); err == nil && n > 0 {
+				log.Info("pruned aged message records", "component", "maintenance", "count", n)
+			}
+			if n, err := st.PruneToolCallsBefore(ctx, now.AddDate(0, 0, -90).Format(time.RFC3339)); err == nil && n > 0 {
+				log.Info("pruned aged tool calls", "component", "maintenance", "count", n)
+			}
+			if n, err := st.PruneAdminAuditBefore(ctx, now.AddDate(0, 0, -180).Format(time.RFC3339)); err == nil && n > 0 {
+				log.Info("pruned aged admin audit logs", "component", "maintenance", "count", n)
+			}
+			if n, err := st.PruneJoinDecisionsBefore(ctx, now.AddDate(0, 0, -30).Format(time.RFC3339)); err == nil && n > 0 {
+				log.Info("pruned aged join decisions", "component", "maintenance", "count", n)
+			}
+			if err := st.PruneAdminSessions(ctx, now.Format(time.RFC3339)); err != nil {
+				log.Warn("prune admin sessions failed", "component", "maintenance", "error", err.Error())
+			}
 			ttl := time.Duration(sm.Get().HistoryTTLHours) * time.Hour
 			if n, err := st.PruneMessages(ctx, ttl); err == nil && n > 0 {
 				log.Info("pruned expired context messages", "component", "maintenance", "count", n)
