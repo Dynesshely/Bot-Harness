@@ -250,9 +250,12 @@
 
 ### `POST /api/auth/login` （公开）
 
-请求：`{ "token": "<admin_token>" }`
+请求（二选一）：
 
-响应 `200`：`{ "ok": true, "data": { "authenticated": true } }`，并设置两个 cookie：
+- 账号密码：`{ "username": "<管理员用户名>", "password": "<密码>" }`
+- Admin Token / API Token：`{ "token": "<admin_token 或 bh_…>" }`
+
+响应 `200`：`{ "ok": true, "data": { "authenticated": true, "username": "…", "role": "owner|admin|operator|viewer", "auth_mode": "bootstrap|user|api_token" } }`，并设置两个 cookie：
 
 ```text
 Set-Cookie: botharness_admin=<session>; Path=/; HttpOnly; SameSite=Lax; MaxAge=900
@@ -264,7 +267,8 @@ Set-Cookie: botharness_admin_refresh=<opaque>; Path=/; HttpOnly; SameSite=Lax; M
 
 失败：
 
-- `401` + `error.code = "invalid_token"`（口令不对；空体等同于空口令，也是 401）
+- `401` + `error.code = "invalid_token"`（Admin Token 不对；空体等同于空口令，也是 401）
+- `401` + `error.code = "invalid_credentials"`（用户名或密码不正确）
 - `400` + `error.code = "invalid_request"`（JSON 不合法或**含未知字段**）
 - `429` + `error.code = "too_many_attempts"`（同一来源 IP 在 5 分钟内失败 5 次；
   内存实现，进程重启即清空；带 `Retry-After`。反代之后所有请求共享反代 IP，
@@ -287,7 +291,7 @@ Set-Cookie: botharness_admin_refresh=<opaque>; Path=/; HttpOnly; SameSite=Lax; M
 { "authenticated": false, "username": "admin", "auth_mode": "none" }
 ```
 
-已登录时 `authenticated: true`、`auth_mode: "token"`；若 access 已过期但 refresh 仍有效，`/api/auth/me` 会静默轮换并下发新 cookie。
+已登录时返回 `authenticated: true`、`username`、`role`、`auth_mode`（`bootstrap` / `user` / `api_token`）与 `permissions`（当前账号可用的权限名数组）；若 access 已过期但 refresh 仍有效，`/api/auth/me` 会静默轮换并下发新 cookie。
 
 > 除 cookie 外，也支持 `Authorization: Bearer <admin_token>`（curl / 脚本用）。
 
@@ -464,9 +468,9 @@ Set-Cookie: botharness_admin_refresh=<opaque>; Path=/; HttpOnly; SameSite=Lax; M
 
 | 分组 | 字段 |
 |---|---|
-| 提示词与模型 | `system_prompt`、`system_prompt_file`、`openai_base_url`、`openai_api_key`、`model`、`temperature`、`max_tokens`、`request_timeout_seconds`、`context_max_turns`、`context_max_tokens`、`history_ttl_hours` |
+| 提示词与模型 | `system_prompt`、`system_prompt_file`、`openai_base_url`、`openai_api_key`、`model`、`temperature`、`max_tokens`、`request_timeout_seconds`、`context_max_turns`、`context_max_tokens`、`history_ttl_hours`、`model_providers`、`model_routes` |
 | 回复与人味 | `reply_max_chars`、`reply_max_segments`、`reply_footer_enabled`、`early_reply_enabled`、`early_reply_delay_seconds`、`early_reply_text`、`early_reply_recall`、`reply_to_bots`、`quote_reply`、`quote_reply_mode`、`reply_style_variants`、`reply_style_variant_probability`、`humanize_level`、`humanize_delay_scale`、`persona`、`markdown_enabled` |
-| 看图与附件 | `vision_enabled`、`vision_max_images`、`media_max_bytes` |
+| 看图与附件 | `vision_enabled`、`vision_max_images`、`media_max_images`、`media_max_bytes` |
 | 能力开关 | `tools_enabled`、`tools_max_steps`、`tools_total_budget_seconds`、`tools_result_max_chars`、`memory_enabled`、`memory_inject_max`、`memory_max_per_scope`、`memory_extract_enabled`、`memory_extract_every`、`web_enabled`、`web_search_provider`、`web_search_base_url`、`exec_enabled`、`exec_timeout_seconds`、`exec_max_output_bytes`、`tasks_enabled`、`tasks_max_per_member`、`tasks_max_delay_hours` |
 | 承诺追问 | `commitment_enabled`、`commitment_max_open_per_member` |
 | 人类状态 | `human_status_enabled`、`human_status_trigger_messages`、`human_status_ttl_minutes`、`human_status_timeline_messages`、`human_status_vision_enabled`、`human_status_vision_model` |
@@ -1702,6 +1706,13 @@ decision 里只有截断后的预览。没有写端点：启用与参数仍走 `
 - `top_groups` 是窗口内消息数前 10 的群（固定 10 条）。
 - 统计数据来自进程内聚合 + 数据库，分钟桶保留 7 天。
 
+### `GET /api/usage?hours=24&limit=200`
+
+按用途/provider/model 查询模型用量账本（默认最近 24 小时；`since` 可传 RFC3339）。
+
+- 返回 `items`（每次调用的 purpose/provider/model、prompt/completion/total tokens、latency_ms、success、error、created_at）与 `summary`（按 purpose + provider + model 聚合的 calls/successes/failures/tokens/latency）；
+- 失败调用也会记录（`success=false`），token 为 0；默认最多返回 200 条明细。
+
 ## 8. 运维动作
 
 | 方法 | 路径 | 请求 | 成功响应 |
@@ -1833,3 +1844,47 @@ decision 里只有截断后的预览。没有写端点：启用与参数仍走 `
 - 三秘密（`openai_api_key` / `qq_app_secret` / `admin_token`）在任何响应、日志、错误信息里
   都不得出现明文；读当前后台口令用 `bot-harness token` 子命令，不要 grep `.env`。
 - `web/dist` 是提交进仓库的构建产物：改前端必须 `pnpm build` 并一起提交（CI 有 check-dist 检查）。
+
+## 11. RBAC、审计与数据合规（2027-01 新增）
+
+### 角色与权限
+
+| 角色 | 权限范围 |
+|---|---|
+| `owner` | 全部权限，含管理员/Token 管理（Admin Token bootstrap 会话即 owner） |
+| `admin` | 配置读写、会话删除、运维动作、审计读取、数据导出/删除、内容管理；不含管理员/Token 管理 |
+| `operator` | 会话读写、消息发送、记忆/表达/情绪/任务/承诺写入、群读、只读配置/日志；不含配置写入、审计、数据删除 |
+| `viewer` | 只读查看（状态、配置、会话、消息、日志、群、媒体） |
+
+权限名：`status.read`、`config.read`、`config.write`、`conversations.read`、`conversations.write`、`conversations.delete`、`messages.read`、`messages.send`、`logs.read`、`memories.read`、`memories.write`、`expressions.read`、`expressions.write`、`affect.read`、`affect.write`、`join.read`、`commitments.read`、`commitments.write`、`tasks.read`、`tasks.write`、`groups.read`、`groups.write`、`media.read`、`actions.write`、`audit.read`、`admins.manage`、`data.export`、`data.delete`。所有受保护路由均按权限校验；无权限返回 `403 forbidden`。
+
+### 管理员与 API Token
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| `GET` | `/api/admins` | `admins.manage` | 列出管理员（不含密码哈希） |
+| `POST` | `/api/admins` | `admins.manage` | 创建 `{username,password,display_name?,role}`；密码至少 8 位 |
+| `PATCH` | `/api/admins/{id}` | `admins.manage` | 修改 `display_name/role/disabled/password`；不能移除最后一个启用 owner |
+| `DELETE` | `/api/admins/{id}` | `admins.manage` | 删除管理员；禁止删除自己/最后一个 owner |
+| `GET` | `/api/tokens` | `admins.manage` | 列出 API Token（不含哈希） |
+| `POST` | `/api/tokens` | `admins.manage` | 创建 `{name,role,scopes?,expires_at?}`，响应含一次性明文 `token`（`bh_…`） |
+| `DELETE` | `/api/tokens/{id}` | `admins.manage` | 吊销（立即失效） |
+
+管理员密码用 PBKDF2-HMAC-SHA256 存储；API Token 只存 SHA-256，支持 `role` + 可选 `scopes` 限制、过期与吊销，可直接作为 `Authorization: Bearer bh_…` 使用。
+
+### 审计日志
+
+- `GET /api/audit`（`audit.read`）：支持 `actor_id`、`action`、`method`、`status`、`from`、`to`、`limit`、`offset`；
+- 记录写请求（POST/PUT/PATCH/DELETE）、登录/登出/权限拒绝，包含操作者、方法、路径、状态、IP、UA 与脱敏后的 JSON body（密码/token/secret/api_key 等替换为 `***`）；
+- 审计日志默认保留 180 天。
+
+### 数据保留与合规
+
+默认保留：messages/media 跟随 `history_ttl_hours`；records/tool_calls 90 天；join_decisions 30 天；admin_audit_logs 180 天；admin_sessions 过期/吊销清理；records 同时保留 50,000 条计数上限。
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| `GET` | `/api/compliance/export` | `data.export` | 参数 `group_openid` / `member_openid` / `user_openid` / `conversation_id` 至少一个；导出该主体的会话、消息、记录、工具、记忆、任务、承诺、human_status、affect、join、表达式、身份与摘要 |
+| `POST` | `/api/compliance/delete` | `data.delete` | 同一目标字段 + 必须 `confirm: true`；事务删除并清理未引用媒体；写审计；返回各表删除计数 |
+
+导出不包含媒体二进制（通过 `media_id` 与 `/api/media/{id}` 获取）；删除保留管理员审计日志。
