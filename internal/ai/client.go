@@ -216,6 +216,9 @@ type Client struct {
 	keyResolver func() string
 	apiKey      string
 	http        *http.Client
+
+	retryAttempts  int
+	retryBaseDelay time.Duration
 }
 
 // NewClient builds a client. baseURL must already include the version segment
@@ -229,10 +232,19 @@ func NewClient(baseURL, apiKey string, hc *http.Client) *Client {
 		hc = &http.Client{Transport: defaultTransport()}
 	}
 	return &Client{
-		baseURL: strings.TrimRight(baseURL, "/"),
-		apiKey:  apiKey,
-		http:    hc,
+		baseURL:        strings.TrimRight(baseURL, "/"),
+		apiKey:         apiKey,
+		http:           hc,
+		retryAttempts:  3,
+		retryBaseDelay: 200 * time.Millisecond,
 	}
+}
+
+// SetRetryPolicy configures transient HTTP retry behavior. attempts <= 1
+// disables retries. Tests use a short base delay.
+func (c *Client) SetRetryPolicy(attempts int, baseDelay time.Duration) {
+	c.retryAttempts = attempts
+	c.retryBaseDelay = baseDelay
 }
 
 func defaultTransport() *http.Transport {
@@ -371,13 +383,29 @@ func (c *Client) chatAt(ctx context.Context, req ChatRequest, endpoint, apiKey s
 		return nil, ErrNotConfigured
 	}
 	start := time.Now()
-	res, err := c.do(ctx, req, req.Stream, endpoint, apiKey)
-	if err != nil && req.Stream {
-		res, err = c.do(ctx, req, false, endpoint, apiKey)
+	attempts := c.retryAttempts
+	if attempts < 1 {
+		attempts = 1
 	}
-	if err == nil && req.Stream && strings.TrimSpace(res.Text) == "" && len(res.ToolCalls) == 0 {
-		if retry, retryErr := c.do(ctx, req, false, endpoint, apiKey); retryErr == nil {
-			res = retry
+	var (
+		res *ChatResult
+		err error
+	)
+	for attempt := 0; attempt < attempts; attempt++ {
+		res, err = c.chatOnce(ctx, req, endpoint, apiKey)
+		if err == nil || !isRetryableHTTPError(err) || attempt+1 >= attempts {
+			break
+		}
+		delay := c.retryBaseDelay * time.Duration(1<<attempt)
+		if delay <= 0 {
+			continue
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
 		}
 	}
 	if err != nil {
@@ -393,10 +421,43 @@ func (c *Client) chatAt(ctx context.Context, req ChatRequest, endpoint, apiKey s
 	return res, nil
 }
 
+// chatOnce sends one logical request, including the stream-to-nonstream
+// fallback for endpoints that claim SSE support but return no content.
+func (c *Client) chatOnce(ctx context.Context, req ChatRequest, endpoint, apiKey string) (*ChatResult, error) {
+	res, err := c.do(ctx, req, req.Stream, endpoint, apiKey)
+	if err != nil && req.Stream {
+		res, err = c.do(ctx, req, false, endpoint, apiKey)
+	}
+	if err == nil && req.Stream && strings.TrimSpace(res.Text) == "" && len(res.ToolCalls) == 0 {
+		if retry, retryErr := c.do(ctx, req, false, endpoint, apiKey); retryErr == nil {
+			res = retry
+		}
+	}
+	return res, err
+}
+
+// HTTPError is a provider HTTP failure; Error() keeps the historical message.
+type HTTPError struct {
+	StatusCode int
+	Body       string
+}
+
+func (e *HTTPError) Error() string {
+	return fmt.Sprintf("ai: HTTP %d: %s", e.StatusCode, e.Body)
+}
+
+func isRetryableHTTPError(err error) bool {
+	var httpErr *HTTPError
+	if !errors.As(err, &httpErr) {
+		return false
+	}
+	return httpErr.StatusCode == http.StatusTooManyRequests || httpErr.StatusCode >= 500
+}
+
 type wireRequest struct {
 	Model       string    `json:"model"`
 	Messages    []Message `json:"messages"`
-	Temperature float64   `json:"temperature,omitempty"`
+	Temperature float64   `json:"temperature"`
 	MaxTokens   int       `json:"max_tokens,omitempty"`
 	Stream      bool      `json:"stream"`
 	Tools       []ToolDef `json:"tools,omitempty"`
@@ -469,7 +530,7 @@ func (c *Client) do(ctx context.Context, req ChatRequest, stream bool, endpoint,
 
 	if resp.StatusCode >= 300 {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		return nil, fmt.Errorf("ai: HTTP %d: %s", resp.StatusCode, summarizeError(raw))
+		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: summarizeError(raw)}
 	}
 
 	contentType := resp.Header.Get("Content-Type")
