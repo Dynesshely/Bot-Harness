@@ -104,61 +104,71 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/auth/me", s.handleMe)
 
 	// Authenticated endpoints.
-	s.mux.HandleFunc("GET /api/status", s.protected(s.handleStatus))
-	s.mux.HandleFunc("GET /api/groups/mergeable", s.protected(s.handleMergeableGroups))
-	s.mux.HandleFunc("POST /api/groups/{group_openid}/conversations/merge", s.protected(s.handleMergeGroupConversations))
-	s.mux.HandleFunc("GET /api/config", s.protected(s.handleGetConfig))
-	s.mux.HandleFunc("PUT /api/config", s.protected(s.handlePutConfig))
-	s.mux.HandleFunc("GET /api/policies", s.protected(s.handleGetPolicies))
-	s.mux.HandleFunc("PUT /api/policies", s.protected(s.handlePutPolicies))
-	s.mux.HandleFunc("GET /api/conversations", s.protected(s.handleListConversations))
-	s.mux.HandleFunc("DELETE /api/conversations", s.protected(s.handleClearConversations))
-	s.mux.HandleFunc("GET /api/conversations/{id}", s.protected(s.handleGetConversation))
-	s.mux.HandleFunc("DELETE /api/conversations/{id}", s.protected(s.handleDeleteConversation))
-	s.mux.HandleFunc("POST /api/conversations/{id}/enabled", s.protected(s.handleSetConversationEnabled))
-	s.mux.HandleFunc("POST /api/conversations/{id}/messages", s.protected(s.handleSendConversationMessage))
-	s.mux.HandleFunc("POST /api/conversations/{id}/quote-reply", s.protected(s.handleSetQuoteReply))
-	s.mux.HandleFunc("GET /api/messages", s.protected(s.handleListMessages))
-	s.mux.HandleFunc("GET /api/logs", s.protected(s.handleListLogs))
-	s.mux.HandleFunc("GET /api/tool-calls", s.protected(s.handleListToolCalls))
-	s.mux.HandleFunc("GET /api/proactive", s.protected(s.handleListProactive))
-	s.mux.HandleFunc("GET /api/tasks", s.protected(s.handleListTasks))
-	s.mux.HandleFunc("DELETE /api/tasks/{id}", s.protected(s.handleCancelTask))
-	s.mux.HandleFunc("GET /api/affect/packs", s.protected(s.handleAffectPacks))
-	s.mux.HandleFunc("GET /api/affect/conversations", s.protected(s.handleAffectConversations))
-	s.mux.HandleFunc("GET /api/affect/state", s.protected(s.handleAffectState))
-	s.mux.HandleFunc("GET /api/affect/history", s.protected(s.handleAffectHistory))
-	s.mux.HandleFunc("GET /api/affect/events", s.protected(s.handleAffectEvents))
-	s.mux.HandleFunc("POST /api/affect/pause", s.protected(s.handleAffectPause))
-	s.mux.HandleFunc("POST /api/affect/resume", s.protected(s.handleAffectResume))
-	s.mux.HandleFunc("POST /api/affect/preset", s.protected(s.handleAffectPreset))
-	s.mux.HandleFunc("POST /api/affect/reset", s.protected(s.handleAffectReset))
-	s.mux.HandleFunc("GET /api/join/decisions", s.protected(s.handleJoinDecisions))
-	s.mux.HandleFunc("GET /api/join/topics", s.protected(s.handleJoinTopics))
-	s.mux.HandleFunc("GET /api/commitments", s.protected(s.handleListCommitments))
-	s.mux.HandleFunc("DELETE /api/commitments/{id}", s.protected(s.handleCancelCommitment))
-	s.mux.HandleFunc("GET /api/expressions", s.protected(s.handleListExpressions))
-	s.mux.HandleFunc("POST /api/expressions", s.protected(s.handleAddExpression))
-	s.mux.HandleFunc("POST /api/expressions/{id}/enabled", s.protected(s.handleSetExpressionEnabled))
-	s.mux.HandleFunc("POST /api/expressions/{id}/reinforce", s.protected(s.handleReinforceExpression))
-	s.mux.HandleFunc("DELETE /api/expressions/{id}", s.protected(s.handleDeleteExpression))
-	s.mux.HandleFunc("GET /api/memories", s.protected(s.handleListMemories))
-	s.mux.HandleFunc("POST /api/memories", s.protected(s.handleAddMemory))
-	s.mux.HandleFunc("DELETE /api/memories/{id}", s.protected(s.handleDeleteMemory))
-	s.mux.HandleFunc("DELETE /api/memories", s.protected(s.handleDeleteMemory))
-	s.mux.HandleFunc("GET /api/models", s.protected(s.handleListModels))
-	s.mux.HandleFunc("GET /api/media/{id}", s.protected(s.handleGetMedia))
-	s.mux.HandleFunc("GET /api/groups/names", s.protected(s.handleGroupNames))
-	s.mux.HandleFunc("GET /api/groups/{group_openid}/state", s.protected(s.handleGroupState))
-	s.mux.HandleFunc("GET /api/stats", s.protected(s.handleStats))
-	s.mux.HandleFunc("GET /api/usage", s.protected(s.handleUsage))
-	s.mux.HandleFunc("GET /api/events/stream", s.protected(s.handleEventStream))
-	s.mux.HandleFunc("POST /api/actions/reconnect", s.protected(s.handleReconnect))
-	s.mux.HandleFunc("POST /api/actions/reload-token", s.protected(s.handleReloadToken))
-	s.mux.HandleFunc("POST /api/actions/sync-commands", s.protected(s.handleSyncCommands))
-	s.mux.HandleFunc("POST /api/actions/reset-config", s.protected(s.handleResetConfig))
-	s.mux.HandleFunc("POST /api/actions/test-ai", s.protected(s.handleTestAI))
-	s.mux.HandleFunc("POST /api/actions/test-send", s.protected(s.handleTestSend))
+	s.mux.HandleFunc("GET /api/status", s.require(PermStatusRead, s.handleStatus))
+	s.mux.HandleFunc("GET /api/groups/mergeable", s.require(PermGroupsRead, s.handleMergeableGroups))
+	s.mux.HandleFunc("POST /api/groups/{group_openid}/conversations/merge", s.require(PermGroupsWrite, s.handleMergeGroupConversations))
+	s.mux.HandleFunc("GET /api/config", s.require(PermConfigRead, s.handleGetConfig))
+	s.mux.HandleFunc("PUT /api/config", s.require(PermConfigWrite, s.handlePutConfig))
+	s.mux.HandleFunc("GET /api/policies", s.require(PermConfigRead, s.handleGetPolicies))
+	s.mux.HandleFunc("PUT /api/policies", s.require(PermConfigWrite, s.handlePutPolicies))
+	s.mux.HandleFunc("GET /api/conversations", s.require(PermConversationsRead, s.handleListConversations))
+	s.mux.HandleFunc("DELETE /api/conversations", s.require(PermConversationsDelete, s.handleClearConversations))
+	s.mux.HandleFunc("GET /api/conversations/{id}", s.require(PermConversationsRead, s.handleGetConversation))
+	s.mux.HandleFunc("DELETE /api/conversations/{id}", s.require(PermConversationsDelete, s.handleDeleteConversation))
+	s.mux.HandleFunc("POST /api/conversations/{id}/enabled", s.require(PermConversationsWrite, s.handleSetConversationEnabled))
+	s.mux.HandleFunc("POST /api/conversations/{id}/messages", s.require(PermMessagesSend, s.handleSendConversationMessage))
+	s.mux.HandleFunc("POST /api/conversations/{id}/quote-reply", s.require(PermConversationsWrite, s.handleSetQuoteReply))
+	s.mux.HandleFunc("GET /api/messages", s.require(PermMessagesRead, s.handleListMessages))
+	s.mux.HandleFunc("GET /api/logs", s.require(PermLogsRead, s.handleListLogs))
+	s.mux.HandleFunc("GET /api/tool-calls", s.require(PermLogsRead, s.handleListToolCalls))
+	s.mux.HandleFunc("GET /api/proactive", s.require(PermConversationsRead, s.handleListProactive))
+	s.mux.HandleFunc("GET /api/tasks", s.require(PermTasksRead, s.handleListTasks))
+	s.mux.HandleFunc("DELETE /api/tasks/{id}", s.require(PermTasksWrite, s.handleCancelTask))
+	s.mux.HandleFunc("GET /api/affect/packs", s.require(PermAffectRead, s.handleAffectPacks))
+	s.mux.HandleFunc("GET /api/affect/conversations", s.require(PermAffectRead, s.handleAffectConversations))
+	s.mux.HandleFunc("GET /api/affect/state", s.require(PermAffectRead, s.handleAffectState))
+	s.mux.HandleFunc("GET /api/affect/history", s.require(PermAffectRead, s.handleAffectHistory))
+	s.mux.HandleFunc("GET /api/affect/events", s.require(PermAffectRead, s.handleAffectEvents))
+	s.mux.HandleFunc("POST /api/affect/pause", s.require(PermAffectWrite, s.handleAffectPause))
+	s.mux.HandleFunc("POST /api/affect/resume", s.require(PermAffectWrite, s.handleAffectResume))
+	s.mux.HandleFunc("POST /api/affect/preset", s.require(PermAffectWrite, s.handleAffectPreset))
+	s.mux.HandleFunc("POST /api/affect/reset", s.require(PermAffectWrite, s.handleAffectReset))
+	s.mux.HandleFunc("GET /api/join/decisions", s.require(PermJoinRead, s.handleJoinDecisions))
+	s.mux.HandleFunc("GET /api/join/topics", s.require(PermJoinRead, s.handleJoinTopics))
+	s.mux.HandleFunc("GET /api/commitments", s.require(PermCommitmentsRead, s.handleListCommitments))
+	s.mux.HandleFunc("DELETE /api/commitments/{id}", s.require(PermCommitmentsWrite, s.handleCancelCommitment))
+	s.mux.HandleFunc("GET /api/expressions", s.require(PermExpressionsRead, s.handleListExpressions))
+	s.mux.HandleFunc("POST /api/expressions", s.require(PermExpressionsWrite, s.handleAddExpression))
+	s.mux.HandleFunc("POST /api/expressions/{id}/enabled", s.require(PermExpressionsWrite, s.handleSetExpressionEnabled))
+	s.mux.HandleFunc("POST /api/expressions/{id}/reinforce", s.require(PermExpressionsWrite, s.handleReinforceExpression))
+	s.mux.HandleFunc("DELETE /api/expressions/{id}", s.require(PermExpressionsWrite, s.handleDeleteExpression))
+	s.mux.HandleFunc("GET /api/memories", s.require(PermMemoriesRead, s.handleListMemories))
+	s.mux.HandleFunc("POST /api/memories", s.require(PermMemoriesWrite, s.handleAddMemory))
+	s.mux.HandleFunc("DELETE /api/memories/{id}", s.require(PermMemoriesWrite, s.handleDeleteMemory))
+	s.mux.HandleFunc("DELETE /api/memories", s.require(PermMemoriesWrite, s.handleDeleteMemory))
+	s.mux.HandleFunc("GET /api/models", s.require(PermStatusRead, s.handleListModels))
+	s.mux.HandleFunc("GET /api/media/{id}", s.require(PermMediaRead, s.handleGetMedia))
+	s.mux.HandleFunc("GET /api/groups/names", s.require(PermGroupsRead, s.handleGroupNames))
+	s.mux.HandleFunc("GET /api/groups/{group_openid}/state", s.require(PermGroupsRead, s.handleGroupState))
+	s.mux.HandleFunc("GET /api/stats", s.require(PermStatusRead, s.handleStats))
+	s.mux.HandleFunc("GET /api/usage", s.require(PermStatusRead, s.handleUsage))
+	s.mux.HandleFunc("GET /api/events/stream", s.require(PermStatusRead, s.handleEventStream))
+	s.mux.HandleFunc("POST /api/actions/reconnect", s.require(PermActionsWrite, s.handleReconnect))
+	s.mux.HandleFunc("POST /api/actions/reload-token", s.require(PermActionsWrite, s.handleReloadToken))
+	s.mux.HandleFunc("POST /api/actions/sync-commands", s.require(PermActionsWrite, s.handleSyncCommands))
+	s.mux.HandleFunc("POST /api/actions/reset-config", s.require(PermActionsWrite, s.handleResetConfig))
+	s.mux.HandleFunc("POST /api/actions/test-ai", s.require(PermActionsWrite, s.handleTestAI))
+	s.mux.HandleFunc("POST /api/actions/test-send", s.require(PermActionsWrite, s.handleTestSend))
+
+	// RBAC / audit management (owner-level unless noted).
+	s.mux.HandleFunc("GET /api/audit", s.require(PermAuditRead, s.handleListAudit))
+	s.mux.HandleFunc("GET /api/admins", s.require(PermAdminsManage, s.handleListAdmins))
+	s.mux.HandleFunc("POST /api/admins", s.require(PermAdminsManage, s.handleCreateAdmin))
+	s.mux.HandleFunc("PATCH /api/admins/{id}", s.require(PermAdminsManage, s.handleUpdateAdmin))
+	s.mux.HandleFunc("DELETE /api/admins/{id}", s.require(PermAdminsManage, s.handleDeleteAdmin))
+	s.mux.HandleFunc("GET /api/tokens", s.require(PermAdminsManage, s.handleListTokens))
+	s.mux.HandleFunc("POST /api/tokens", s.require(PermAdminsManage, s.handleCreateToken))
+	s.mux.HandleFunc("DELETE /api/tokens/{id}", s.require(PermAdminsManage, s.handleRevokeToken))
 
 	// Unknown API routes must not fall through to the SPA.
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
@@ -298,75 +308,53 @@ func (s *Server) clearAuthCookies(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) authenticated(r *http.Request) bool {
-	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
-		if s.tokenEqual(strings.TrimPrefix(h, "Bearer ")) {
-			return true
-		}
-	}
-	c, err := r.Cookie(sessionCookie)
-	if err != nil || c.Value == "" {
-		return false
-	}
-	sessionID, ok := s.parseAccess(c.Value)
-	if !ok || s.deps.Store == nil {
-		return false
-	}
-	session, err := s.deps.Store.AdminSessionByID(r.Context(), sessionID)
-	if err != nil || session == nil || session.Revoked {
-		return false
-	}
-	if session.AdminTokenHash == "" || !hmac.Equal([]byte(session.AdminTokenHash), []byte(s.adminTokenHash())) {
-		return false
-	}
-	if exp, err := time.Parse(time.RFC3339, session.ExpiresAt); err != nil || !s.clock().Before(exp) {
-		return false
-	}
-	return true
+	_, ok := s.principalFromRequest(r)
+	return ok
 }
 
 // refreshSession validates the refresh cookie and rotates it, issuing a new
 // short-lived access cookie. A rotated-away refresh token is immediately invalid.
-func (s *Server) refreshSession(w http.ResponseWriter, r *http.Request) (bool, error) {
+func (s *Server) refreshSession(w http.ResponseWriter, r *http.Request) (*store.AdminSession, bool, error) {
 	if s.deps.Store == nil {
-		return false, nil
+		return nil, false, nil
 	}
 	c, err := r.Cookie(refreshCookie)
 	if err != nil || strings.TrimSpace(c.Value) == "" {
-		return false, nil
+		return nil, false, nil
 	}
 	oldHash := store.AdminTokenHash(c.Value)
 	session, err := s.deps.Store.AdminSessionByRefreshHash(r.Context(), oldHash)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return false, nil
+			return nil, false, nil
 		}
-		return false, err
+		return nil, false, err
 	}
 	if session.Revoked || session.AdminTokenHash == "" {
-		return false, nil
+		return nil, false, nil
 	}
 	if !hmac.Equal([]byte(session.AdminTokenHash), []byte(s.adminTokenHash())) {
-		return false, nil
+		return nil, false, nil
 	}
 	exp, err := time.Parse(time.RFC3339, session.ExpiresAt)
 	if err != nil || !s.clock().Before(exp) {
-		return false, nil
+		return nil, false, nil
 	}
 	newRefresh, err := randomURLToken(32)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	now := s.clock()
 	rotated, err := s.deps.Store.RotateAdminSession(r.Context(), session.ID, oldHash,
 		store.AdminTokenHash(newRefresh), now.Add(s.refreshTTLValue()).Format(time.RFC3339), now.Format(time.RFC3339))
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	if !rotated {
-		return false, nil
+		return nil, false, nil
 	}
 	s.setAuthCookies(w, r, session.ID, newRefresh)
-	return true, nil
+	return session, true, nil
 }
 
 // tokenEqual reports whether the provided credential is the configured token.
@@ -384,17 +372,7 @@ func (s *Server) tokenEqual(token string) bool {
 }
 
 func (s *Server) protected(h http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.authenticated(r) {
-			if ok, _ := s.refreshSession(w, r); ok {
-				h(w, r)
-				return
-			}
-			writeError(w, http.StatusUnauthorized, "unauthorized", "登录状态已失效，请重新登录")
-			return
-		}
-		h(w, r)
-	}
+	return s.require("", h)
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -406,24 +384,70 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Token string `json:"token"`
+		Token    string `json:"token"`
+		Username string `json:"username"`
+		Password string `json:"password"`
 	}
 	if err := readJSON(r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	if !s.tokenEqual(strings.TrimSpace(body.Token)) {
-		s.loginLimiter.fail(ip)
-		s.deps.Logger.Warn("admin login rejected", "component", "admin", "remote", r.RemoteAddr)
-		writeError(w, http.StatusUnauthorized, "invalid_token", "Admin Token 不正确")
-		return
-	}
-	s.loginLimiter.reset(ip)
 	token := s.adminToken()
 	if token == "" {
 		s.deps.Logger.Warn("admin login refused: no admin token configured", "component", "admin", "remote", r.RemoteAddr)
 		writeError(w, http.StatusUnauthorized, "invalid_token", "后台口令尚未配置，无法登录")
 		return
+	}
+	reject := func(code, message string, p Principal) {
+		s.loginLimiter.fail(ip)
+		s.recordAdminAudit(r, p, http.StatusUnauthorized, "login failed")
+		s.deps.Logger.Warn("admin login rejected", "component", "admin", "remote", r.RemoteAddr)
+		writeError(w, http.StatusUnauthorized, code, message)
+	}
+	now := s.clock()
+	var (
+		principal Principal
+		user      *store.AdminUser
+	)
+	switch {
+	case strings.TrimSpace(body.Username) != "" || body.Password != "":
+		if s.deps.Store == nil {
+			reject("invalid_credentials", "用户名或密码不正确", Principal{})
+			return
+		}
+		u, err := s.deps.Store.AdminUserByUsername(r.Context(), strings.TrimSpace(body.Username))
+		if err != nil || u == nil || u.Disabled || !verifyAdminPassword(u.PasswordHash, body.Password) {
+			reject("invalid_credentials", "用户名或密码不正确", Principal{})
+			return
+		}
+		name := u.Username
+		if strings.TrimSpace(u.DisplayName) != "" {
+			name = u.DisplayName
+		}
+		principal = Principal{Kind: "user", ID: u.ID, Name: name, Role: u.Role}
+		user = u
+	case strings.TrimSpace(body.Token) != "":
+		raw := strings.TrimSpace(body.Token)
+		if s.tokenEqual(raw) {
+			principal = Principal{Kind: "bootstrap", ID: "bootstrap", Name: "admin", Role: RoleOwner}
+		} else if s.deps.Store != nil && strings.HasPrefix(raw, "bh_") {
+			t, err := s.deps.Store.AdminAPITokenByHash(r.Context(), store.AdminTokenHash(raw))
+			if err == nil && t != nil && !t.Revoked && !tokenExpired(t.ExpiresAt, now) {
+				principal = Principal{Kind: "api_token", ID: t.ID, Name: t.Name, Role: t.Role, Scopes: parseScopes(t.Scopes), TokenID: t.ID}
+				_ = s.deps.Store.TouchAdminAPIToken(r.Context(), t.ID, now.Format(time.RFC3339))
+			}
+		}
+		if principal.Kind == "" {
+			reject("invalid_token", "Admin Token 不正确", Principal{})
+			return
+		}
+	default:
+		reject("invalid_token", "Admin Token 不正确", Principal{})
+		return
+	}
+	s.loginLimiter.reset(ip)
+	if user != nil {
+		_ = s.deps.Store.TouchAdminUserLogin(r.Context(), user.ID, now.Format(time.RFC3339))
 	}
 	sessionID, err := randomURLToken(16)
 	if err != nil {
@@ -435,7 +459,6 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "session_error", "无法创建会话")
 		return
 	}
-	now := s.clock()
 	if err := s.deps.Store.CreateAdminSession(r.Context(), store.AdminSessionInput{
 		ID:             sessionID,
 		RefreshHash:    store.AdminTokenHash(refreshToken),
@@ -443,17 +466,26 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:      now.Format(time.RFC3339),
 		ExpiresAt:      now.Add(s.refreshTTLValue()).Format(time.RFC3339),
 		LastUsedAt:     now.Format(time.RFC3339),
+		PrincipalKind:  principal.Kind,
+		PrincipalID:    principal.ID,
+		Username:       principal.Name,
 	}); err != nil {
 		s.deps.Logger.Warn("admin login session create failed", "component", "admin", "error", err.Error())
 		writeError(w, http.StatusInternalServerError, "session_error", "无法创建会话")
 		return
 	}
 	s.setAuthCookies(w, r, sessionID, refreshToken)
-	writeOK(w, map[string]any{"authenticated": true})
+	s.recordAdminAudit(r, principal, http.StatusOK, "login kind="+principal.Kind)
+	writeOK(w, map[string]any{
+		"authenticated": true,
+		"username":      principal.Name,
+		"role":          principal.Role,
+		"auth_mode":     principal.Kind,
+	})
 }
 
 func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
-	ok, err := s.refreshSession(w, r)
+	session, ok, err := s.refreshSession(w, r)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "session_error", "刷新会话失败")
 		return
@@ -463,10 +495,17 @@ func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthorized", "登录状态已失效，请重新登录")
 		return
 	}
-	writeOK(w, map[string]any{"authenticated": true})
+	p, _ := s.principalFromSession(r.Context(), session)
+	writeOK(w, map[string]any{
+		"authenticated": true,
+		"username":      p.Name,
+		"role":          p.Role,
+		"auth_mode":     p.Kind,
+	})
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	p, _ := s.principalFromRequest(r)
 	if s.deps.Store != nil {
 		if c, err := r.Cookie(refreshCookie); err == nil && strings.TrimSpace(c.Value) != "" {
 			if session, err := s.deps.Store.AdminSessionByRefreshHash(r.Context(), store.AdminTokenHash(c.Value)); err == nil {
@@ -479,24 +518,50 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if p.Kind != "" {
+		s.recordAdminAudit(r, p, http.StatusOK, "logout")
+	}
 	s.clearAuthCookies(w, r)
 	writeOK(w, map[string]any{"authenticated": false})
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
-	auth := s.authenticated(r)
-	if !auth {
-		if ok, _ := s.refreshSession(w, r); ok {
-			auth = true
+	p, ok := s.principalFromRequest(r)
+	if !ok {
+		if session, refreshed, _ := s.refreshSession(w, r); refreshed {
+			p, ok = s.principalFromSession(r.Context(), session)
 		}
 	}
-	mode := "none"
-	if auth {
-		mode = "token"
+	if !ok {
+		writeOK(w, map[string]any{
+			"authenticated": false,
+			"username":      "admin",
+			"auth_mode":     "none",
+		})
+		return
+	}
+	mode := "token"
+	switch p.Kind {
+	case "user":
+		mode = "password"
+	case "api_token":
+		mode = "api_token"
+	}
+	perms := PermissionsForRole(p.Role)
+	if len(p.Scopes) > 0 {
+		filtered := make([]string, 0, len(perms))
+		for _, perm := range perms {
+			if p.Scopes["*"] || p.Scopes[perm] {
+				filtered = append(filtered, perm)
+			}
+		}
+		perms = filtered
 	}
 	writeOK(w, map[string]any{
-		"authenticated": auth,
-		"username":      "admin",
+		"authenticated": true,
+		"username":      p.Name,
+		"role":          p.Role,
+		"permissions":   perms,
 		"auth_mode":     mode,
 	})
 }
