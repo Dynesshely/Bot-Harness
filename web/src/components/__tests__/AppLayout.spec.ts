@@ -17,11 +17,14 @@ vi.mock('@/stores/auth', () => ({
   login: vi.fn(async () => undefined),
   logout: vi.fn(async () => undefined),
   resetAuth: vi.fn(),
+  can: vi.fn(() => true),
   useAuthState: () => ({
     checked: true,
     authenticated: true,
     username: 'admin',
     authMode: 'token',
+    role: 'owner',
+    permissions: [],
   }),
 }))
 
@@ -37,6 +40,8 @@ const NAV_LABELS = [
   '长期记忆',
   '工具调用',
   '日志',
+  '访问控制',
+  '审计日志',
   '系统设置',
 ]
 

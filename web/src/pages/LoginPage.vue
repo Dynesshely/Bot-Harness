@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { toMessage } from '@/api'
@@ -9,23 +9,43 @@ import { toast } from '@/composables/useToast'
 const route = useRoute()
 const router = useRouter()
 
+type Mode = 'password' | 'token'
+const mode = ref<Mode>('password')
+const username = ref('')
+const password = ref('')
 const token = ref('')
-const showToken = ref(false)
+const showSecret = ref(false)
 const submitting = ref(false)
 const error = ref('')
+
+const canSubmit = computed(() => {
+  if (submitting.value) return false
+  if (mode.value === 'password') return Boolean(username.value.trim() && password.value)
+  return Boolean(token.value.trim())
+})
 
 function redirectAfterLogin() {
   const target = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
   void router.replace(target)
 }
 
+function switchMode(next: Mode) {
+  if (submitting.value) return
+  mode.value = next
+  error.value = ''
+  showSecret.value = false
+}
+
 async function submit() {
-  const value = token.value.trim()
-  if (!value || submitting.value) return
+  if (!canSubmit.value) return
   submitting.value = true
   error.value = ''
   try {
-    await login(value)
+    if (mode.value === 'password') {
+      await login({ username: username.value.trim(), password: password.value })
+    } else {
+      await login({ token: token.value.trim() })
+    }
     toast.success('登录成功')
     redirectAfterLogin()
   } catch (err) {
@@ -51,34 +71,97 @@ async function submit() {
           <AppIcon name="sparkles" :size="28" />
         </span>
         <h1 class="text-xl font-semibold text-slate-100">Bot Harness</h1>
-        <p class="text-sm text-slate-500">管理后台 · 请输入 Admin Token 登录</p>
+        <p class="text-sm text-slate-500">管理后台 · 登录</p>
       </div>
 
       <form class="card space-y-4 p-5" @submit.prevent="submit">
-        <div>
-          <label class="label" for="admin-token">Admin Token</label>
-          <div class="relative">
+        <div class="grid grid-cols-2 gap-1 rounded-lg bg-slate-900/70 p-1" role="tablist" aria-label="登录方式">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="mode === 'password'"
+            class="cursor-pointer rounded-md px-2 py-1.5 text-xs transition"
+            :class="mode === 'password' ? 'bg-slate-800 text-slate-100 shadow-sm' : 'text-slate-400 hover:text-slate-200'"
+            @click="switchMode('password')"
+          >
+            账号密码
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="mode === 'token'"
+            class="cursor-pointer rounded-md px-2 py-1.5 text-xs transition"
+            :class="mode === 'token' ? 'bg-slate-800 text-slate-100 shadow-sm' : 'text-slate-400 hover:text-slate-200'"
+            @click="switchMode('token')"
+          >
+            Admin Token
+          </button>
+        </div>
+
+        <template v-if="mode === 'password'">
+          <div>
+            <label class="label" for="admin-username">用户名</label>
             <input
-              id="admin-token"
-              v-model="token"
-              class="input pr-10"
-              :type="showToken ? 'text' : 'password'"
-              placeholder="ADMIN_TOKEN"
-              autocomplete="current-password"
+              id="admin-username"
+              v-model="username"
+              class="input"
+              type="text"
+              placeholder="管理员用户名"
+              autocomplete="username"
               spellcheck="false"
               autofocus
             />
-            <button
-              type="button"
-              class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-slate-500 transition hover:text-slate-300"
-              :aria-label="showToken ? '隐藏 Token' : '显示 Token'"
-              @click="showToken = !showToken"
-            >
-              <AppIcon name="key" :size="16" />
-            </button>
           </div>
-          <p class="field-hint">对应服务端环境变量 ADMIN_TOKEN，登录成功后写入 HttpOnly Cookie。</p>
-        </div>
+          <div>
+            <label class="label" for="admin-password">密码</label>
+            <div class="relative">
+              <input
+                id="admin-password"
+                v-model="password"
+                class="input pr-10"
+                :type="showSecret ? 'text' : 'password'"
+                placeholder="密码"
+                autocomplete="current-password"
+              />
+              <button
+                type="button"
+                class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-slate-500 transition hover:text-slate-300"
+                :aria-label="showSecret ? '隐藏密码' : '显示密码'"
+                @click="showSecret = !showSecret"
+              >
+                <AppIcon name="key" :size="16" />
+              </button>
+            </div>
+            <p class="field-hint">使用管理员账号登录；首次使用请用 Admin Token 登录后创建管理员。</p>
+          </div>
+        </template>
+
+        <template v-else>
+          <div>
+            <label class="label" for="admin-token">Admin Token</label>
+            <div class="relative">
+              <input
+                id="admin-token"
+                v-model="token"
+                class="input pr-10"
+                :type="showSecret ? 'text' : 'password'"
+                placeholder="Admin Token 或 bh_ API Token"
+                autocomplete="current-password"
+                spellcheck="false"
+                autofocus
+              />
+              <button
+                type="button"
+                class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-slate-500 transition hover:text-slate-300"
+                :aria-label="showSecret ? '隐藏 Token' : '显示 Token'"
+                @click="showSecret = !showSecret"
+              >
+                <AppIcon name="key" :size="16" />
+              </button>
+            </div>
+            <p class="field-hint">在后台「系统设置 → 接入与运维」配置或重置；也支持 bh_ 前缀的 API Token。</p>
+          </div>
+        </template>
 
         <p
           v-if="error"
@@ -88,11 +171,7 @@ async function submit() {
           <span>{{ error }}</span>
         </p>
 
-        <button
-          type="submit"
-          class="btn btn-primary w-full"
-          :disabled="submitting || !token.trim()"
-        >
+        <button type="submit" class="btn btn-primary w-full" :disabled="!canSubmit">
           <span
             v-if="submitting"
             class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white"

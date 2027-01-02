@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
-import { logout, useAuthState } from '@/stores/auth'
+import { can, logout, useAuthState } from '@/stores/auth'
 import { fetchStatus, startStatusPolling, stopStatusPolling, useStatusState } from '@/stores/status'
 import { toMessage } from '@/api'
 import { toast } from '@/composables/useToast'
@@ -14,6 +14,7 @@ interface NavItem {
   name: string
   label: string
   icon: string
+  permission?: string
 }
 
 const NAV: NavItem[] = [
@@ -28,6 +29,8 @@ const NAV: NavItem[] = [
   { name: 'memories', label: '长期记忆', icon: 'database' },
   { name: 'tools', label: '工具调用', icon: 'bolt' },
   { name: 'logs', label: '日志', icon: 'list' },
+  { name: 'admins', label: '访问控制', icon: 'shield', permission: 'admins.manage' },
+  { name: 'audit', label: '审计日志', icon: 'list', permission: 'audit.read' },
   { name: 'settings', label: '系统设置', icon: 'cog' },
 ]
 
@@ -65,7 +68,11 @@ function isActive(name: string): boolean {
 const navItems = computed(() => {
   const missing = NAV.filter((item) => !router.hasRoute(item.name)).map((item) => item.name)
   if (missing.length > 0) console.warn('[nav] 路由不存在，已跳过：', missing.join(', '))
-  return NAV.filter((item) => router.hasRoute(item.name))
+  return NAV.filter((item) => {
+    if (!router.hasRoute(item.name)) return false
+    if (item.permission && !can(item.permission)) return false
+    return true
+  })
 })
 
 watch(
@@ -163,7 +170,7 @@ async function onLogout() {
               {{ auth.username || 'admin' }}
             </p>
             <p class="truncate text-[11px] text-slate-600">
-              {{ auth.authMode ? `认证方式：${auth.authMode}` : 'Token 认证' }}
+              {{ auth.role ? `角色：${auth.role}` : auth.authMode ? `认证方式：${auth.authMode}` : 'Token 认证' }}
             </p>
           </div>
           <button
