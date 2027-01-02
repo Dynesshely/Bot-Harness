@@ -547,6 +547,7 @@ func newHarness(t *testing.T) *harness {
 	h.client.SetBaseURLResolver(func() string { return sm.Get().OpenAIBaseURL })
 	h.client.SetAPIKeyResolver(func() string { return sm.Get().OpenAIAPIKey })
 	h.client.SetRouteResolver(modelroute.Resolver(sm))
+	h.client.SetRetryPolicy(1, 0) // retry behavior is covered in internal/ai
 	// 端点/密钥现在只来自数据库，所以测试也得先把假上游写进设置里。
 	h.aiBaseURL = aiServer.URL + "/v1"
 	// polish_enabled 默认关：两阶段是**显式开启**的功能，老用例断言的都是

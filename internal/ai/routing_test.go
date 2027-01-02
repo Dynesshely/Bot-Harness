@@ -33,6 +33,7 @@ func TestChatRoutesByPurposeAndFallsBack(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := NewClient("http://legacy.invalid", "legacy-key", srv.Client())
+	client.SetRetryPolicy(1, 0)
 	client.SetRouteResolver(func(purpose string) []Route {
 		if purpose != "main" {
 			return nil

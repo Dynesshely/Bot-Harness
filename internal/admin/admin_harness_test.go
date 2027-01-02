@@ -520,6 +520,7 @@ func newAdminTestHarness(t *testing.T, tweaks ...func(*adminTestOpts)) *adminTes
 	h.aiClient.SetBaseURLResolver(func() string { return sm.Get().OpenAIBaseURL })
 	h.aiClient.SetAPIKeyResolver(func() string { return sm.Get().OpenAIAPIKey })
 	h.aiClient.SetRouteResolver(modelroute.Resolver(sm))
+	h.aiClient.SetRetryPolicy(1, 0)
 	h.applySettings(t, map[string]any{
 		"admin_token":          adminTestToken,
 		"qq_app_id":            "test-app-id",
