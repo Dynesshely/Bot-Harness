@@ -99,13 +99,7 @@ func TestParseJoinGateOutputClampsTitleSummary(t *testing.T) {
 }
 
 func TestParseJoinGateOutputFailClosed(t *testing.T) {
-	valid := `{"topics":[{"id":"t1","title":"话题","summary":"摘要","message_ids":[7],"type":"help"}],"addressed_to":"bot","action":"join","confidence":0.9,"reason":"求助"}`
 	longReason := strings.Repeat("因", joinGateReasonRunes+1)
-	tooMany := make([]map[string]any, joinGateMaxTopics+1)
-	for i := range tooMany {
-		tooMany[i] = map[string]any{"id": "t" + string(rune('a'+i)), "title": "t"}
-	}
-	tooManyJSON, _ := json.Marshal(map[string]any{"topics": tooMany, "action": "join", "confidence": 0.9, "reason": "x"})
 
 	cases := []struct {
 		name  string
@@ -114,15 +108,11 @@ func TestParseJoinGateOutputFailClosed(t *testing.T) {
 	}{
 		{"not json", "我觉得可以加入", map[int64]bool{7: true}},
 		{"broken json", `{"topics":[}`, map[int64]bool{7: true}},
-		{"no topics", `{"topics":[],"action":"join","confidence":0.9,"reason":"x"}`, map[int64]bool{7: true}},
 		{"missing action", `{"topics":[{"id":"t1"}],"addressed_to":"group","confidence":0.9,"reason":"x"}`, map[int64]bool{}},
 		{"illegal action", `{"topics":[{"id":"t1"}],"addressed_to":"group","action":"maybe","confidence":0.9,"reason":"x"}`, map[int64]bool{}},
-		{"too many topics", string(tooManyJSON), map[int64]bool{}},
-		{"unknown message id", valid, map[int64]bool{8: true}},
 		{"confidence too high", `{"topics":[{"id":"t1"}],"action":"join","confidence":1.2,"reason":"x"}`, map[int64]bool{}},
 		{"confidence negative", `{"topics":[{"id":"t1"}],"action":"join","confidence":-0.1,"reason":"x"}`, map[int64]bool{}},
 		{"reason too long", `{"topics":[{"id":"t1","title":"t"}],"action":"skip","confidence":0.1,"reason":"` + longReason + `"}`, map[int64]bool{}},
-		{"empty topic id", `{"topics":[{"id":"","title":"t"}],"action":"skip","confidence":0.1,"reason":"x"}`, map[int64]bool{}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -742,7 +732,44 @@ func TestParseJoinGateOutputTopicLifecycle(t *testing.T) {
 	if got.Topics[0].Resumable {
 		t.Fatal("a closed topic must never be resumable")
 	}
-	if _, err := parseJoinGateOutput(`{"topics":[{"id":"t1","status":"archived"}],"action":"skip","confidence":0.1,"reason":"x"}`, map[int64]bool{}); err == nil {
-		t.Fatal("an illegal topic status must fail closed")
+	got, err = parseJoinGateOutput(`{"topics":[{"id":"t1","status":"archived"}],"action":"skip","confidence":0.1,"reason":"x"}`, map[int64]bool{})
+	if err != nil {
+		t.Fatalf("illegal topic status must only drop topics, got error: %v", err)
+	}
+	if !got.TopicsDropped || len(got.Topics) != 0 || got.Action != joinGateActionSkip {
+		t.Fatalf("illegal status result = %+v", got)
+	}
+}
+
+func TestParseJoinGateDropsBadTopicsButKeepsAction(t *testing.T) {
+	tooMany := make([]map[string]any, joinGateMaxTopics+1)
+	for i := range tooMany {
+		tooMany[i] = map[string]any{"id": "t" + string(rune('a'+i)), "title": "t"}
+	}
+	tooManyJSON, _ := json.Marshal(map[string]any{"topics": tooMany, "action": "join", "confidence": 0.9, "reason": "x"})
+	cases := []struct {
+		name  string
+		raw   string
+		allow map[int64]bool
+	}{
+		{"no topics", `{"topics":[],"action":"join","confidence":0.9,"reason":"x"}`, map[int64]bool{7: true}},
+		{"too many topics", string(tooManyJSON), map[int64]bool{}},
+		{"unknown message id", `{"topics":[{"id":"t1","message_ids":[9]}],"action":"join","confidence":0.9,"reason":"x"}`, map[int64]bool{8: true}},
+		{"empty topic id", `{"topics":[{"id":"","title":"t"}],"action":"join","confidence":0.9,"reason":"x"}`, map[int64]bool{}},
+		{"duplicate topic id", `{"topics":[{"id":"t1"},{"id":"t1"}],"action":"skip","confidence":0.1,"reason":"x"}`, map[int64]bool{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseJoinGateOutput(tc.raw, tc.allow)
+			if err != nil {
+				t.Fatalf("bad topics must not discard the action: %v", err)
+			}
+			if !got.TopicsDropped || len(got.Topics) != 0 {
+				t.Fatalf("topics = %+v dropped=%v", got.Topics, got.TopicsDropped)
+			}
+			if got.Action == "" {
+				t.Fatalf("action lost: %+v", got)
+			}
+		})
 	}
 }

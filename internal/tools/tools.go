@@ -146,8 +146,19 @@ func (r *Registry) Call(ctx context.Context, name string, args json.RawMessage, 
 	if maxChars <= 0 {
 		maxChars = DefaultResultChars
 	}
-	res, err := t.Run(ctx, args, env)
+	if t.Risk() == Dangerous && (env == nil || !env.IsAdmin) {
+		return Result{}, fmt.Errorf("%w: tool %q", ErrAdminOnly, name)
+	}
+	if err := validateArguments(t.Parameters(), args); err != nil {
+		return Result{}, fmt.Errorf("tool %q: %w", name, err)
+	}
+	callCtx, cancel := context.WithTimeout(ctx, DefaultToolTimeout)
+	defer cancel()
+	res, err := t.Run(callCtx, args, env)
 	if err != nil {
+		if callCtx.Err() == context.DeadlineExceeded && ctx.Err() == nil {
+			return Result{}, fmt.Errorf("tool %q timed out after %s", name, DefaultToolTimeout)
+		}
 		return Result{}, err
 	}
 	if runes := []rune(res.Text); len(runes) > maxChars {
@@ -159,3 +170,41 @@ func (r *Registry) Call(ctx context.Context, name string, args json.RawMessage, 
 
 // DefaultResultChars caps a single tool result (~2k tokens of CJK).
 const DefaultResultChars = 8000
+
+// DefaultToolTimeout bounds one tool call; individual tools may still cancel
+// earlier from their own configuration/context.
+const DefaultToolTimeout = 75 * time.Second
+
+// validateArguments enforces the required top-level fields of a tool's JSON
+// Schema. It deliberately stays small (presence/null only); the tool still owns
+// domain validation and error messages.
+func validateArguments(schema, args json.RawMessage) error {
+	if len(schema) == 0 {
+		return nil
+	}
+	var spec struct {
+		Type     string   `json:"type"`
+		Required []string `json:"required"`
+	}
+	if err := json.Unmarshal(schema, &spec); err != nil {
+		return nil
+	}
+	if len(spec.Required) == 0 {
+		return nil
+	}
+	trimmed := strings.TrimSpace(string(args))
+	if trimmed == "" || trimmed == "null" {
+		return fmt.Errorf("missing required arguments: %s", strings.Join(spec.Required, ", "))
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(args, &obj); err != nil {
+		return fmt.Errorf("arguments must be a JSON object")
+	}
+	for _, key := range spec.Required {
+		raw, ok := obj[key]
+		if !ok || strings.TrimSpace(string(raw)) == "null" {
+			return fmt.Errorf("missing required argument %q", key)
+		}
+	}
+	return nil
+}

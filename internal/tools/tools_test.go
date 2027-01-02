@@ -100,3 +100,60 @@ func TestDefinitionsFilter(t *testing.T) {
 		t.Fatalf("过滤没生效：%#v", only)
 	}
 }
+func TestCallValidatesRequiredArguments(t *testing.T) {
+	r := Builtins()
+	if _, err := r.Call(context.Background(), "calc", json.RawMessage(`{}`), nil, 0); err == nil {
+		t.Fatal("missing required expr must be rejected before Run")
+	}
+	if _, err := r.Call(context.Background(), "calc", json.RawMessage(`[]`), nil, 0); err == nil {
+		t.Fatal("non-object arguments must be rejected")
+	}
+}
+
+func TestCallRejectsDangerousWithoutAdmin(t *testing.T) {
+	r := New()
+	r.Register(stubTool{name: "danger", risk: Dangerous, params: `{"type":"object"}`})
+	if _, err := r.Call(context.Background(), "danger", nil, &Env{}, 0); err == nil {
+		t.Fatal("dangerous tool without admin must be rejected")
+	}
+	if _, err := r.Call(context.Background(), "danger", nil, &Env{IsAdmin: true}, 0); err != nil {
+		t.Fatalf("admin call: %v", err)
+	}
+}
+
+func TestCallTimesOutSlowTool(t *testing.T) {
+	r := New()
+	r.Register(stubTool{name: "slow", risk: ReadOnly, params: `{"type":"object"}`, run: func(ctx context.Context) (Result, error) {
+		<-ctx.Done()
+		return Result{}, ctx.Err()
+	}})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	if _, err := r.Call(ctx, "slow", nil, &Env{}, 0); err == nil {
+		t.Fatal("slow tool should fail on context deadline")
+	}
+}
+
+type stubTool struct {
+	name   string
+	risk   Risk
+	params string
+	run    func(context.Context) (Result, error)
+}
+
+func (s stubTool) Name() string        { return s.name }
+func (s stubTool) Description() string { return s.name }
+func (s stubTool) Parameters() json.RawMessage {
+	if s.params == "" {
+		return json.RawMessage(`{"type":"object"}`)
+	}
+	return json.RawMessage(s.params)
+}
+func (s stubTool) Risk() Risk    { return s.risk }
+func (s stubTool) Group() string { return "util" }
+func (s stubTool) Run(ctx context.Context, _ json.RawMessage, _ *Env) (Result, error) {
+	if s.run != nil {
+		return s.run(ctx)
+	}
+	return Result{Text: "ok"}, nil
+}
