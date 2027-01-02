@@ -51,6 +51,18 @@ export interface ModelRouteConfig {
   fallbacks?: ModelFallbackConfig[]
 }
 
+export interface ComplianceTarget {
+  group_openid?: string
+  member_openid?: string
+  user_openid?: string
+  conversation_id?: string
+}
+
+export interface ComplianceDeleteResult {
+  deleted: Record<string, number>
+  target: ComplianceTarget
+}
+
 export type AdminRole = 'owner' | 'admin' | 'operator' | 'viewer'
 
 export interface LoginResult {

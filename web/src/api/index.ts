@@ -19,6 +19,8 @@ import type {
   LogList,
   LogQuery,
   AdminAPIToken,
+  ComplianceTarget,
+  ComplianceDeleteResult,
   AdminRole,
   AdminUser,
   AuditListData,
@@ -582,5 +584,20 @@ export interface AuditQuery extends Record<string, QueryValue> {
 export const auditApi = {
   list(query: AuditQuery = {}, signal?: AbortSignal): Promise<AuditListData> {
     return request<AuditListData>('/audit', { query, signal })
+  },
+}
+export const complianceApi = {
+  export(target: ComplianceTarget, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    const query: Record<string, QueryValue> = {}
+    for (const [key, value] of Object.entries(target)) {
+      if (value) query[key] = value
+    }
+    return request<Record<string, unknown>>('/compliance/export', { query, signal })
+  },
+  remove(target: ComplianceTarget): Promise<ComplianceDeleteResult> {
+    return request<ComplianceDeleteResult>('/compliance/delete', {
+      method: 'POST',
+      body: { ...target, confirm: true },
+    })
   },
 }

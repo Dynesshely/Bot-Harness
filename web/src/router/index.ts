@@ -111,6 +111,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '审计日志', permission: 'audit.read' },
       },
       {
+        path: 'compliance',
+        name: 'compliance',
+        component: () => import('@/pages/CompliancePage.vue'),
+        meta: { title: '数据合规', permission: 'data.export' },
+      },
+      {
         path: 'settings',
         component: () => import('@/pages/settings/SettingsLayout.vue'),
         meta: { title: '系统设置' },

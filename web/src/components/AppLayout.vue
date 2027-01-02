@@ -31,6 +31,7 @@ const NAV: NavItem[] = [
   { name: 'logs', label: '日志', icon: 'list' },
   { name: 'admins', label: '访问控制', icon: 'shield', permission: 'admins.manage' },
   { name: 'audit', label: '审计日志', icon: 'list', permission: 'audit.read' },
+  { name: 'compliance', label: '数据合规', icon: 'shield', permission: 'data.export' },
   { name: 'settings', label: '系统设置', icon: 'cog' },
 ]
 

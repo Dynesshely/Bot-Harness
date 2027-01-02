@@ -28,7 +28,7 @@ const SCOPES = [
   'affect.read', 'affect.write', 'join.read',
   'commitments.read', 'commitments.write', 'tasks.read', 'tasks.write',
   'groups.read', 'groups.write', 'media.read', 'actions.write',
-  'audit.read', 'admins.manage',
+  'audit.read', 'admins.manage', 'data.export', 'data.delete',
 ]
 
 const admins = ref<AdminUser[]>([])
