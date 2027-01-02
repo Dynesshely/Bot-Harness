@@ -241,3 +241,52 @@ func BuildChatMessages(systemPrompt string, history []store.Message, userText st
 	out = append(out, ai.Message{Role: ai.RoleUser, Content: userText})
 	return out
 }
+
+// inlineImageTokenReserve is a conservative per-image token estimate for a
+// provider that accepts an inline image. The actual image encoding is not
+// tokenized here; reserving a fixed budget keeps tool schemas and inline
+// images from silently pushing history past the model window.
+const inlineImageTokenReserve = 1200
+
+func toolDefsTokenEstimate(defs []ai.ToolDef) int {
+	total := 0
+	for _, def := range defs {
+		total += EstimateTokens(def.Function.Name) + EstimateTokens(def.Function.Description) +
+			EstimateTokens(string(def.Function.Parameters)) + 8
+	}
+	return total
+}
+
+func imageTokenReserve(s settings.Settings, in *Inbound) int {
+	if !s.VisionEnabled || s.VisionMaxImages < 1 || in == nil {
+		return 0
+	}
+	seen := map[string]bool{}
+	count := 0
+	for _, ref := range inboundMediaRefs(in) {
+		if ref.Source != MediaSourceCurrent || ref.Kind != "image" || ref.MediaID == "" || seen[ref.MediaID] {
+			continue
+		}
+		seen[ref.MediaID] = true
+		count++
+		if count >= s.VisionMaxImages {
+			break
+		}
+	}
+	return count * inlineImageTokenReserve
+}
+
+// contextBudgetForTurn returns the history token budget after reserving room
+// for tool schemas and inline images, with a floor so the turn can always send
+// at least the current message.
+func contextBudgetForTurn(s settings.Settings, in *Inbound, defs []ai.ToolDef) int {
+	budget := effectiveContextLimit(s) - s.MaxTokens
+	if budget > 0 {
+		budget -= toolDefsTokenEstimate(defs)
+		budget -= imageTokenReserve(s, in)
+	}
+	if budget < 256 {
+		budget = 256
+	}
+	return budget
+}
