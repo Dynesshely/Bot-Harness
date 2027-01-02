@@ -70,17 +70,20 @@ func (s *Source) AllTables() []*Table {
 // pre-upgrade SQLite file does not have them yet; the runtime store creates them
 // on the target when it next opens, so the copy skips their absence.
 var optionalTables = map[string]bool{
-	"commitments":    true,
-	"human_status":   true,
-	"affect_states":  true,
-	"affect_events":  true,
-	"affect_history": true,
-	"join_decisions": true,
-	"join_topics":    true,
-	"identities":     true,
-	"identity_names": true,
-	"admin_sessions": true,
-	"model_usage":    true,
+	"commitments":      true,
+	"human_status":     true,
+	"affect_states":    true,
+	"affect_events":    true,
+	"affect_history":   true,
+	"join_decisions":   true,
+	"join_topics":      true,
+	"identities":       true,
+	"identity_names":   true,
+	"admin_sessions":   true,
+	"admin_users":      true,
+	"admin_api_tokens": true,
+	"admin_audit_logs": true,
+	"model_usage":      true,
 }
 
 // discover reads sqlite_master, applies TableOrder and loads every column.

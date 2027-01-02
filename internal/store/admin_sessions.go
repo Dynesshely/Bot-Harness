@@ -17,6 +17,9 @@ type AdminSession struct {
 	ExpiresAt      string
 	LastUsedAt     string
 	Revoked        bool
+	PrincipalKind  string
+	PrincipalID    string
+	Username       string
 }
 
 // AdminSessionInput describes a new session row.
@@ -27,13 +30,16 @@ type AdminSessionInput struct {
 	CreatedAt      string
 	ExpiresAt      string
 	LastUsedAt     string
+	PrincipalKind  string
+	PrincipalID    string
+	Username       string
 }
 
 func (s *Store) CreateAdminSession(ctx context.Context, in AdminSessionInput) error {
 	_, err := s.execContext(ctx, `
-INSERT INTO admin_sessions (id, refresh_hash, admin_token_hash, created_at, expires_at, last_used_at, revoked)
-VALUES (?, ?, ?, ?, ?, ?, 0)`,
-		in.ID, in.RefreshHash, in.AdminTokenHash, in.CreatedAt, in.ExpiresAt, in.LastUsedAt)
+INSERT INTO admin_sessions (id, refresh_hash, admin_token_hash, created_at, expires_at, last_used_at, revoked, principal_kind, principal_id, username)
+VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+		in.ID, in.RefreshHash, in.AdminTokenHash, in.CreatedAt, in.ExpiresAt, in.LastUsedAt, in.PrincipalKind, in.PrincipalID, in.Username)
 	return err
 }
 
@@ -43,7 +49,7 @@ func scanAdminSession(row interface{ Scan(...any) error }) (*AdminSession, error
 		created, expires, lastUsed nullableTimeText
 		revoked                    int
 	)
-	if err := row.Scan(&out.ID, &out.RefreshHash, &out.AdminTokenHash, &created, &expires, &lastUsed, &revoked); err != nil {
+	if err := row.Scan(&out.ID, &out.RefreshHash, &out.AdminTokenHash, &created, &expires, &lastUsed, &revoked, &out.PrincipalKind, &out.PrincipalID, &out.Username); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -58,13 +64,13 @@ func scanAdminSession(row interface{ Scan(...any) error }) (*AdminSession, error
 
 func (s *Store) AdminSessionByID(ctx context.Context, id string) (*AdminSession, error) {
 	return scanAdminSession(s.queryRowContext(ctx, `
-SELECT id, refresh_hash, admin_token_hash, created_at, expires_at, last_used_at, revoked
+SELECT id, refresh_hash, admin_token_hash, created_at, expires_at, last_used_at, revoked, principal_kind, principal_id, username
   FROM admin_sessions WHERE id = ?`, id))
 }
 
 func (s *Store) AdminSessionByRefreshHash(ctx context.Context, hash string) (*AdminSession, error) {
 	return scanAdminSession(s.queryRowContext(ctx, `
-SELECT id, refresh_hash, admin_token_hash, created_at, expires_at, last_used_at, revoked
+SELECT id, refresh_hash, admin_token_hash, created_at, expires_at, last_used_at, revoked, principal_kind, principal_id, username
   FROM admin_sessions WHERE refresh_hash = ?`, hash))
 }
 

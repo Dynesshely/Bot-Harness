@@ -42,6 +42,13 @@ var postgresTimestampColumns = []string{
 	"admin_sessions.created_at",
 	"admin_sessions.expires_at",
 	"admin_sessions.last_used_at",
+	"admin_users.created_at",
+	"admin_users.updated_at",
+	"admin_users.last_login_at",
+	"admin_api_tokens.created_at",
+	"admin_api_tokens.expires_at",
+	"admin_api_tokens.last_used_at",
+	"admin_audit_logs.created_at",
 	"model_usage.created_at",
 	"media.created_at",
 	"memories.created_at",
@@ -63,16 +70,19 @@ var postgresTimestampColumns = []string{
 // postgresNullableTimestampColumns are the timestamp columns where the empty
 // string is the "unset" value. They must be nullable on PostgreSQL.
 var postgresNullableTimestampColumns = map[string]bool{
-	"affect_states.paused_until":   true,
-	"affect_states.ticked_at":      true,
-	"commitments.ack_at":           true,
-	"commitments.deadline_at":      true,
-	"commitments.last_nudge_at":    true,
-	"memories.last_used_at":        true,
-	"proactive_state.last_sent_at": true,
-	"proactive_state.updated_at":   true,
-	"scheduled_tasks.lease_until":  true,
-	"scheduled_tasks.sent_at":      true,
+	"affect_states.paused_until":    true,
+	"affect_states.ticked_at":       true,
+	"commitments.ack_at":            true,
+	"commitments.deadline_at":       true,
+	"commitments.last_nudge_at":     true,
+	"memories.last_used_at":         true,
+	"proactive_state.last_sent_at":  true,
+	"proactive_state.updated_at":    true,
+	"scheduled_tasks.lease_until":   true,
+	"scheduled_tasks.sent_at":       true,
+	"admin_users.last_login_at":     true,
+	"admin_api_tokens.expires_at":   true,
+	"admin_api_tokens.last_used_at": true,
 }
 
 // TestPostgresTimestampColumnTypes asserts the physical target schema. A TEXT
