@@ -4,7 +4,7 @@
   <a href="https://github.com/Dynesshely/Bot-Harness/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Dynesshely/Bot-Harness/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <a href="go.mod"><img alt="Go" src="https://img.shields.io/badge/go-1.27%2B-00ADD8.svg"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.4.11-7c3aed.svg">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.4.14-7c3aed.svg">
 </p>
 
 <h1 align="center">Bot Harness</h1>
@@ -309,7 +309,9 @@ Vue 3 + Tailwind，由同一个 Go 进程托管在 `/`，`/api/*` 提供 REST + 
 | 情绪状态 | 当前状态、事件、历史、preset / pause |
 | 自主加入 | 决策记录、话题状态、参数与群选择 |
 | 表达方式 | 表达库搜索、群筛选、启停、删除、强化、手动新增 |
-| 系统设置 | 模型、回复、人味、能力、主动消息、接入与运维 |
+| 访问控制 | 管理员账号与角色、API Token（角色/作用域/过期/吊销） |
+| 审计日志 | 管理操作审计、过滤与脱敏请求详情 |
+| 系统设置 | 模型、回复、人味、能力、主动消息、接入与运维、系统与诊断 |
 
 界面统一深色主题、自定义下拉、卡片式按群覆盖、表格吸顶、标识一键复制。
 会话详情订阅 SSE 并保留阅读位置。

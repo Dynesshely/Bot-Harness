@@ -11,6 +11,8 @@ export interface LiveRefreshOptions {
    * 返回 false 表示该事件与当前页面无关，直接忽略。
    */
   shouldRefresh?: (event: MessageEvent) => boolean
+  /** 要订阅的命名事件；默认覆盖后台事件总线当前使用的全部主题。 */
+  events?: string[]
 }
 
 /**
@@ -18,7 +20,12 @@ export interface LiveRefreshOptions {
  * 同时保留一个低频轮询作为兜底（反代/浏览器可能缓冲 SSE）。
  */
 export function useLiveRefresh(onTick: () => void, options: LiveRefreshOptions = {}) {
-  const { storageKey = 'bot-harness.liveRefresh', pollIntervalMs = 10000, shouldRefresh } = options
+  const {
+    storageKey = 'bot-harness.liveRefresh',
+    pollIntervalMs = 10000,
+    shouldRefresh,
+    events = ['message', 'status', 'log', 'tool', 'ws'],
+  } = options
 
   const stored = typeof localStorage === 'undefined' ? null : localStorage.getItem(storageKey)
   const enabled = ref(stored !== '0')
@@ -44,7 +51,7 @@ export function useLiveRefresh(onTick: () => void, options: LiveRefreshOptions =
     stop()
     try {
       source = new EventSource(EVENTS_STREAM_URL, { withCredentials: true })
-      source.addEventListener('message', handle)
+      for (const name of events) source.addEventListener(name, handle)
       // 断线由 EventSource 自动重连；重连成功后补一次刷新。
       source.addEventListener('open', tick)
     } catch {
