@@ -191,3 +191,40 @@ VALUES ('c2c:U1', '', 'U1', 'reminder', '老任务', ?, 'pending', '2026-01-01T0
 		t.Fatalf("creator_openid 没回填：%+v", items[0])
 	}
 }
+func TestExpiredLeaseIsRecoveredAndExhaustedLeaseFails(t *testing.T) {
+	s := taskStore(t)
+	ctx := context.Background()
+	now := time.Now()
+	id, err := s.AddTask(ctx, TaskInput{GroupOpenID: "G1", Text: "reminder", DueAt: now.Add(-time.Minute).Format(time.RFC3339)})
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	first, err := s.LeaseDueTasks(ctx, now, 10, time.Minute)
+	if err != nil || len(first) != 1 {
+		t.Fatalf("first lease: %+v err=%v", first, err)
+	}
+	// Simulate a crashed worker: the lease expires while status stays leased.
+	if _, err := s.execContext(ctx, `UPDATE scheduled_tasks SET lease_until = ? WHERE id = ?`, now.Add(-time.Minute).Format(time.RFC3339), id); err != nil {
+		t.Fatalf("expire lease: %v", err)
+	}
+	recovered, err := s.LeaseDueTasks(ctx, now.Add(2*time.Minute), 10, time.Minute)
+	if err != nil || len(recovered) != 1 || recovered[0].ID != id {
+		t.Fatalf("recovered lease: %+v err=%v", recovered, err)
+	}
+	if recovered[0].Attempts != 2 {
+		t.Fatalf("attempts = %d, want 2", recovered[0].Attempts)
+	}
+
+	// After the retry budget is exhausted, the next pass marks it failed.
+	if _, err := s.execContext(ctx, `UPDATE scheduled_tasks SET status = ?, attempts = ?, lease_until = ? WHERE id = ?`,
+		TaskLeased, maxTaskAttempts, now.Add(-time.Minute).Format(time.RFC3339), id); err != nil {
+		t.Fatalf("prepare exhausted lease: %v", err)
+	}
+	if more, err := s.LeaseDueTasks(ctx, now.Add(3*time.Minute), 10, time.Minute); err != nil || len(more) != 0 {
+		t.Fatalf("exhausted lease leased again: %+v err=%v", more, err)
+	}
+	failed, err := s.ListTasks(ctx, TaskFailed, 10, 0)
+	if err != nil || len(failed) != 1 {
+		t.Fatalf("failed tasks = %+v err=%v", failed, err)
+	}
+}

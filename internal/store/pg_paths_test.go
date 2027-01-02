@@ -181,11 +181,17 @@ func TestPostgresTaskLeaseTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatalf("re-lease after expiry: %v", err)
 	}
+	var recovered *ScheduledTask
 	for i := range released {
 		if released[i].ID == ids[0] {
-			t.Fatalf("expired-lease recovery is not implemented today, but task %d was re-leased: %+v",
-				ids[0], released[i])
+			recovered = &released[i]
 		}
+	}
+	if recovered == nil {
+		t.Fatalf("expired-lease task %d was not re-leased: %+v", ids[0], released)
+	}
+	if recovered.Attempts != 2 {
+		t.Fatalf("recovered attempts = %d, want 2", recovered.Attempts)
 	}
 	// The lease timestamp itself is a timestamptz comparison against now, so a
 	// past value is readable and comparable on PostgreSQL.
