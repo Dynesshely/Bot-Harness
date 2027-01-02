@@ -246,6 +246,18 @@ func run() error {
 		return settingsMgr.Get().OpenAIAPIKey
 	})
 	aiClient.SetRouteResolver(modelroute.Resolver(settingsMgr))
+	aiClient.SetUsageObserver(func(ev ai.UsageEvent) {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := st.RecordModelUsage(ctx, store.ModelUsageInput{
+			Purpose: ev.Purpose, Provider: ev.Provider, Model: ev.Model,
+			PromptTokens: ev.PromptTokens, CompletionTokens: ev.CompletionTokens,
+			TotalTokens: ev.TotalTokens, LatencyMS: ev.LatencyMS,
+			Success: ev.Success, Error: ev.Error,
+		}); err != nil {
+			appLog.Warn("record model usage failed", "component", "ai", "error", err.Error())
+		}
+	})
 	// 把当前生效端点写进启动日志，排查「打到了哪个服务」时有用。
 	if aiClient.BaseURL() == "" || !aiClient.APIKeySet() {
 		appLog.Warn("模型端点或 API Key 尚未配置：请到后台「系统设置」里填写 openai_base_url 与 openai_api_key，" +

@@ -117,6 +117,7 @@ var timestampColumns = map[string]bool{
 	"admin_sessions.created_at":    true,
 	"admin_sessions.expires_at":    true,
 	"admin_sessions.last_used_at":  true,
+	"model_usage.created_at":       true,
 }
 
 // nullableTimestampColumns are the timestamp columns whose SQLite value may be

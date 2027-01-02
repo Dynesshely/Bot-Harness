@@ -46,6 +46,7 @@ var TableOrder = []string{
 	"identities",
 	"identity_names",
 	"admin_sessions",
+	"model_usage",
 	"memories",
 	"media",
 }

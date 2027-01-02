@@ -203,6 +203,22 @@ type Route struct {
 	MaxTokens      int
 }
 
+// UsageEvent is one model call outcome reported to the usage ledger.
+type UsageEvent struct {
+	Purpose          string
+	Provider         string
+	Model            string
+	PromptTokens     int
+	CompletionTokens int
+	TotalTokens      int
+	LatencyMS        int64
+	Success          bool
+	Error            string
+}
+
+// UsageObserver receives one event per completed/failed logical model call.
+type UsageObserver func(UsageEvent)
+
 // Client talks to an OpenAI-compatible endpoint.
 type Client struct {
 	baseURL       string
@@ -219,6 +235,7 @@ type Client struct {
 
 	retryAttempts  int
 	retryBaseDelay time.Duration
+	usageObserver  UsageObserver
 }
 
 // NewClient builds a client. baseURL must already include the version segment
@@ -261,6 +278,10 @@ func defaultTransport() *http.Transport {
 // SetRouteResolver installs per-purpose provider/model routing. It overrides the
 // legacy single endpoint/key for requests with a matching Purpose.
 func (c *Client) SetRouteResolver(fn func(purpose string) []Route) { c.routeResolver = fn }
+
+// SetUsageObserver installs a callback invoked after every Chat route attempt
+// (success or failure), so the host can persist per-purpose usage.
+func (c *Client) SetUsageObserver(fn UsageObserver) { c.usageObserver = fn }
 
 // SetBaseURLResolver makes every request read the endpoint from fn instead of
 // the value passed to NewClient, so the settings panel can switch providers
@@ -330,7 +351,10 @@ func (c *Client) Chat(ctx context.Context, req ChatRequest) (*ChatResult, error)
 		routes = c.routeResolver(req.Purpose)
 	}
 	if len(routes) == 0 {
-		return c.chatAt(ctx, req, c.endpoint(), c.token())
+		start := time.Now()
+		res, err := c.chatAt(ctx, req, c.endpoint(), c.token())
+		c.observe(req.Purpose, "legacy", req.Model, res, err, time.Since(start))
+		return res, err
 	}
 	var lastErr error
 	for _, route := range routes {
@@ -351,7 +375,9 @@ func (c *Client) Chat(ctx context.Context, req ChatRequest) (*ChatResult, error)
 		if route.TimeoutSeconds > 0 {
 			attempt.Timeout = time.Duration(route.TimeoutSeconds) * time.Second
 		}
+		start := time.Now()
 		res, err := c.chatAt(ctx, attempt, strings.TrimRight(route.BaseURL, "/"), route.APIKey)
+		c.observe(req.Purpose, route.Provider, attempt.Model, res, err, time.Since(start))
 		if err == nil {
 			if res.Model == "" {
 				res.Model = attempt.Model
@@ -364,6 +390,30 @@ func (c *Client) Chat(ctx context.Context, req ChatRequest) (*ChatResult, error)
 		lastErr = ErrNotConfigured
 	}
 	return nil, lastErr
+}
+
+func (c *Client) observe(purpose, provider, model string, res *ChatResult, err error, latency time.Duration) {
+	if c.usageObserver == nil {
+		return
+	}
+	ev := UsageEvent{
+		Purpose: strings.TrimSpace(purpose), Provider: strings.TrimSpace(provider),
+		Model: strings.TrimSpace(model), LatencyMS: latency.Milliseconds(),
+	}
+	if res != nil {
+		ev.PromptTokens = res.Usage.PromptTokens
+		ev.CompletionTokens = res.Usage.CompletionTokens
+		ev.TotalTokens = res.Usage.TotalTokens
+		if strings.TrimSpace(res.Model) != "" {
+			ev.Model = strings.TrimSpace(res.Model)
+		}
+	}
+	if err != nil {
+		ev.Error = err.Error()
+	} else {
+		ev.Success = true
+	}
+	c.usageObserver(ev)
 }
 
 // chatAt performs one completion against an explicit endpoint/key. It is used
