@@ -86,20 +86,6 @@ const groupLabel = computed(() => {
   return current ? GROUP_LABELS[current.group] : ''
 })
 
-/** 顶部状态条：一眼看出机器人是否在线。 */
-const stripClass = computed(() => {
-  switch (wsBadge.value.tone) {
-    case 'emerald':
-      return 'bg-gradient-to-r from-emerald-400/90 via-sky-400/50 to-transparent'
-    case 'amber':
-      return 'bg-gradient-to-r from-amber-400/90 via-amber-400/30 to-transparent'
-    case 'rose':
-      return 'bg-gradient-to-r from-rose-500/90 via-rose-500/30 to-transparent'
-    default:
-      return 'bg-slate-800'
-  }
-})
-
 /** 折叠成图标轨时只留一个状态点（完整文案在 title 里）。 */
 const wsDotClass = computed(() => {
   switch (wsBadge.value.tone) {
@@ -410,8 +396,6 @@ async function onLogout() {
 
     <!-- 主区域：顶部栏固定，只有内容区滚动 -->
     <div class="flex h-dvh min-w-0 flex-1 flex-col">
-      <div class="h-0.5 shrink-0 transition-colors duration-500" :class="stripClass" aria-hidden="true" />
-
       <header
         class="z-30 flex h-14 shrink-0 items-center gap-3 border-b border-slate-800/80 bg-slate-950/75 px-4 backdrop-blur lg:h-16 lg:px-6"
       >
