@@ -162,6 +162,8 @@ func (s *Server) routes() {
 
 	// RBAC / audit management (owner-level unless noted).
 	s.mux.HandleFunc("GET /api/audit", s.require(PermAuditRead, s.handleListAudit))
+	s.mux.HandleFunc("GET /api/compliance/export", s.require(PermDataExport, s.handleComplianceExport))
+	s.mux.HandleFunc("POST /api/compliance/delete", s.require(PermDataDelete, s.handleComplianceDelete))
 	s.mux.HandleFunc("GET /api/admins", s.require(PermAdminsManage, s.handleListAdmins))
 	s.mux.HandleFunc("POST /api/admins", s.require(PermAdminsManage, s.handleCreateAdmin))
 	s.mux.HandleFunc("PATCH /api/admins/{id}", s.require(PermAdminsManage, s.handleUpdateAdmin))
