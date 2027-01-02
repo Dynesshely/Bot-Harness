@@ -276,11 +276,23 @@ func (w *WSClient) session(ctx context.Context) error {
 	w.mu.RUnlock()
 
 	resuming := sessionID != "" && hasSeq
+	var token string
+	if resuming {
+		// Resume must use a fresh token: a long-lived connection can outlive
+		// the cached token. If refresh fails, fall back to a clean Identify.
+		refreshed, err := w.client.Tokens().Token(ctx, false)
+		if err != nil {
+			w.log.Warn("token refresh failed before resume; identifying instead", "component", "ws", "error", err.Error())
+			resuming = false
+		} else {
+			token = refreshed
+		}
+	}
 	if resuming {
 		if err := s.send(map[string]any{
 			"op": OpResume,
 			"d": map[string]any{
-				"token":      "QQBot " + w.client.Tokens().Cached(),
+				"token":      "QQBot " + token,
 				"session_id": sessionID,
 				"seq":        seq,
 			},
@@ -289,7 +301,8 @@ func (w *WSClient) session(ctx context.Context) error {
 		}
 		w.log.Info("resuming gateway session", "component", "ws", "session_id", sessionID, "seq", seq)
 	} else {
-		token, err := w.client.Tokens().Token(ctx, false)
+		var err error
+		token, err = w.client.Tokens().Token(ctx, false)
 		if err != nil {
 			return fmt.Errorf("identify: %w", err)
 		}

@@ -143,17 +143,20 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if !r.verify(req, body) {
+	var env envelope
+	if err := json.Unmarshal(body, &env); err != nil {
+		http.Error(w, "bad payload", http.StatusBadRequest)
+		return
+	}
+
+	// URL validation (op=13) is not a signed event callback: the platform
+	// sends plain_token/event_ts without event signature headers. Only event
+	// callbacks (op=0) require Ed25519 verification over timestamp+body.
+	if env.Op != qq.OpCallbackVerify && !r.verify(req, body) {
 		r.verifyFailures.Add(1)
 		r.log.Warn("webhook signature verification failed", "component", "webhook",
 			"remote", req.RemoteAddr)
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
-		return
-	}
-
-	var env envelope
-	if err := json.Unmarshal(body, &env); err != nil {
-		http.Error(w, "bad payload", http.StatusBadRequest)
 		return
 	}
 
@@ -172,9 +175,11 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			// Answer immediately: the platform retries slow callbacks.
 			go r.handle(payload)
 		}
+		// OpCode 12 is the HTTP callback ACK. The old {"op":0} body
+		// contradicted the platform protocol.
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"op":0}`))
+		_, _ = w.Write([]byte(`{"op":12,"d":0}`))
 		return
 	default:
 		r.log.Debug("ignoring webhook opcode", "component", "webhook", "op", env.Op)

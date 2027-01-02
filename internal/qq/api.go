@@ -17,6 +17,7 @@ import (
 // Platform error codes we react to explicitly.
 const (
 	ErrMsgIDExpired    = 304103   // 消息 ID 已过期，不能回复
+	ErrTokenInvalid    = 40011027 // access token 失效，需要刷新后重试
 	ErrReplyExpired    = 40034005 // 回复消息 msg_id 已过期
 	ErrPassiveExceeded = 40034128 // 被动回复时间或次数超限
 	ErrDuplicateMsg    = 40054005 // 消息被去重（相同 msg_id + msg_seq）
@@ -121,29 +122,62 @@ func (c *Client) Tokens() *TokenManager { return c.tokens }
 
 func (c *Client) BaseURL() string { return c.baseURL }
 
-// do performs an authenticated request and decodes the JSON envelope.
+// IsTokenInvalid reports whether the platform rejected the access token. Both
+// HTTP 401 and business code 40011027 mean "refresh the token and retry once".
+func IsTokenInvalid(err error) bool {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	return apiErr.HTTPStatus == 401 || apiErr.Code == ErrTokenInvalid
+}
+
+// do performs an authenticated request and decodes the JSON envelope. If the
+// platform rejects the access token (HTTP 401 or code 40011027), it invalidates
+// the cached token, refreshes it and retries exactly once.
 func (c *Client) do(ctx context.Context, method, path string, body any, out any) error {
+	var (
+		rawBody []byte
+		hasBody bool
+	)
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			return fmt.Errorf("qq api %s: encode body: %w", path, err)
+		}
+		rawBody = encoded
+		hasBody = true
+	}
+
 	token, err := c.tokens.Token(ctx, false)
 	if err != nil {
 		return err
 	}
-
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			return fmt.Errorf("qq api %s: encode body: %w", path, err)
-		}
-		reader = bytes.NewReader(raw)
+	err = c.doOnce(ctx, method, path, rawBody, hasBody, token, out)
+	if err == nil || !IsTokenInvalid(err) {
+		return err
 	}
+	c.tokens.Invalidate(token)
+	token, err = c.tokens.Token(ctx, false)
+	if err != nil {
+		return err
+	}
+	return c.doOnce(ctx, method, path, rawBody, hasBody, token, out)
+}
 
+// doOnce sends one request with the supplied token and decodes the envelope.
+func (c *Client) doOnce(ctx context.Context, method, path string, rawBody []byte, hasBody bool, token string, out any) error {
+	var reader io.Reader
+	if hasBody {
+		reader = bytes.NewReader(rawBody)
+	}
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Authorization", "QQBot "+token)
 	req.Header.Set("Accept", "application/json")
-	if body != nil {
+	if hasBody {
 		req.Header.Set("Content-Type", "application/json")
 	}
 
@@ -158,26 +192,10 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 		return fmt.Errorf("qq api %s: read body: %w", path, err)
 	}
 
-	if resp.StatusCode >= 300 {
-		apiErr := &APIError{HTTPStatus: resp.StatusCode, Path: path}
-		var env struct {
-			Code    json.RawMessage `json:"code"`
-			Message string          `json:"message"`
-			ErrCode int             `json:"err_code"`
-		}
-		if json.Unmarshal(raw, &env) == nil {
-			apiErr.Code = flexIntFrom(env.Code)
-			if apiErr.Code == 0 {
-				apiErr.Code = env.ErrCode
-			}
-			apiErr.Message = env.Message
-		}
-		if apiErr.Message == "" {
-			apiErr.Message = truncate(string(raw), 300)
-		}
+	apiErr := parseAPIError(resp.StatusCode, path, raw)
+	if apiErr != nil {
 		return apiErr
 	}
-
 	if out == nil || len(raw) == 0 {
 		return nil
 	}
@@ -185,6 +203,29 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 		return fmt.Errorf("qq api %s: decode response: %w", path, err)
 	}
 	return nil
+}
+
+// parseAPIError detects both non-2xx responses and business-error bodies on
+// HTTP 200 (the platform uses both shapes).
+func parseAPIError(status int, path string, raw []byte) *APIError {
+	var env struct {
+		Code    json.RawMessage `json:"code"`
+		Message string          `json:"message"`
+		ErrCode int             `json:"err_code"`
+	}
+	_ = json.Unmarshal(raw, &env)
+	code := flexIntFrom(env.Code)
+	if code == 0 {
+		code = env.ErrCode
+	}
+	if status < 300 && code == 0 {
+		return nil
+	}
+	apiErr := &APIError{HTTPStatus: status, Path: path, Code: code, Message: env.Message}
+	if apiErr.Message == "" {
+		apiErr.Message = truncate(string(raw), 300)
+	}
+	return apiErr
 }
 
 func flexIntFrom(raw json.RawMessage) int {

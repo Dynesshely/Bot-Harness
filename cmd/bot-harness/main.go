@@ -251,7 +251,9 @@ func run() error {
 	} else {
 		appLog.Info("ai endpoint resolved", "component", "ai", "base_url", aiClient.BaseURL())
 	}
-	tokens := qq.NewTokenManager(cur.QQAppID, cur.QQAppSecret, qqAPIBase(cur), apiHTTP)
+	// Token acquisition uses the unified token endpoint, independent of the
+	// REST base / sandbox switch; otherwise a sandbox change breaks login too.
+	tokens := qq.NewTokenManagerWithURL(cur.QQAppID, cur.QQAppSecret, qq.DefaultTokenURL, apiHTTP)
 	qqClient := qq.NewClient(qqAPIBase(cur), tokens, apiHTTP)
 	sender := qq.NewSender(qqClient, logger.With("component", "sender"))
 
@@ -492,11 +494,10 @@ func httpAddrFromDB() (string, bool) {
 	return strings.TrimSpace(addr), true
 }
 
-// qqAPIBase derives the platform REST base from the sandbox flag.
+// qqAPIBase derives the platform REST base. The old sandbox hostname is gone
+// (unified into api.bot.qq.com); keeping qq_sandbox accepted avoids breaking
+// existing settings, but it no longer switches to a dead hostname.
 func qqAPIBase(s settings.Settings) string {
-	if s.QQSandbox {
-		return "https://sandbox.api.sandbox.bot.qq.com"
-	}
 	return "https://api.bot.qq.com"
 }
 

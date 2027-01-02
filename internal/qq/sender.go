@@ -177,8 +177,11 @@ func (s *Sender) Send(ctx context.Context, opts SendOptions, text string) (*Send
 		case IsMarkdownUnavailable(err):
 			// No markdown permission (or a rejected markdown body): park markdown
 			// and resend this segment as plain text so the answer still arrives.
+			// Keep StartSeq: an early notice may already have consumed seq=1.
 			s.disableMarkdown()
-			req = s.buildRequest(SendOptions{MsgID: opts.MsgID, QuoteMessageID: opts.QuoteMessageID}, seg, i+1)
+			fallbackOpts := opts
+			fallbackOpts.Markdown = false
+			req = s.buildRequest(fallbackOpts, seg, opts.StartSeq+i+1)
 			if opts.GroupOpenID != "" {
 				resp, err = s.api.SendGroupMessage(ctx, opts.GroupOpenID, req)
 			} else {
@@ -208,8 +211,8 @@ func (s *Sender) Send(ctx context.Context, opts SendOptions, text string) (*Send
 //
 // The platform requires uploading the bytes first and then sending a message
 // that references the returned file_info; there is no single-shot image
-// endpoint. One image is one message, so a passive reply always uses msg_seq=1
-// (the quote reference, when present, rides on that first message).
+// endpoint. One image is one message; a passive reply continues at
+// StartSeq+1 so an early notice and a media reply cannot reuse the same seq.
 //
 // Unlike Send, platform errors are returned unchanged: the caller decides
 // whether to fall back to text, because only it knows what the text version was.
@@ -219,6 +222,14 @@ func (s *Sender) SendImage(ctx context.Context, opts SendOptions, png []byte) (*
 	}
 
 	start := time.Now()
+	seq := 0
+	if opts.MsgID != "" {
+		remaining := 5 - opts.StartSeq
+		if remaining < 1 {
+			return &SendResult{}, ErrPassiveWindowClosed
+		}
+		seq = opts.StartSeq + 1
+	}
 	var (
 		fileInfo string
 		err      error
@@ -238,7 +249,7 @@ func (s *Sender) SendImage(ctx context.Context, opts SendOptions, png []byte) (*
 	}
 	if opts.MsgID != "" {
 		req.MsgID = opts.MsgID
-		req.MsgSeq = 1
+		req.MsgSeq = seq
 	}
 	if opts.QuoteMessageID != "" {
 		req.MessageRef = &MessageRef{MessageID: opts.QuoteMessageID}
@@ -252,6 +263,16 @@ func (s *Sender) SendImage(ctx context.Context, opts SendOptions, png []byte) (*
 		resp, err = s.api.SendC2CMessage(ctx, opts.UserOpenID, req)
 	}
 	if err != nil {
+		if IsDuplicate(err) {
+			s.log.Warn("duplicate image reply suppressed by platform", "component", "sender", "msg_seq", req.MsgSeq)
+			res.MessageIDs = append(res.MessageIDs, "")
+			res.LatencyMS = time.Since(start).Milliseconds()
+			return res, nil
+		}
+		if IsPassiveExpired(err) {
+			res.LatencyMS = time.Since(start).Milliseconds()
+			return res, errors.Join(ErrPassiveWindowClosed, err)
+		}
 		res.LatencyMS = time.Since(start).Milliseconds()
 		return res, err
 	}
