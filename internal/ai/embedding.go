@@ -64,11 +64,40 @@ type embeddingResponse struct {
 // The result is aligned with input: providers that report an index are sorted by
 // it, providers that omit it keep their return order. No retries happen here;
 // the caller decides whether a batch is worth retrying.
-func (c *Client) Embeddings(ctx context.Context, model string, input []string) ([][]float32, error) {
+func (c *Client) Embeddings(ctx context.Context, model string, input []string, purpose ...string) ([][]float32, error) {
+	if len(purpose) > 0 && strings.TrimSpace(purpose[0]) != "" && c.routeResolver != nil {
+		routes := c.routeResolver(purpose[0])
+		if len(routes) > 0 {
+			var lastErr error
+			for _, route := range routes {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				routeModel := model
+				if strings.TrimSpace(route.Model) != "" {
+					routeModel = route.Model
+				}
+				vectors, err := c.embeddingsAt(ctx, routeModel, input, route.BaseURL, route.APIKey)
+				if err == nil {
+					return vectors, nil
+				}
+				lastErr = err
+			}
+			if lastErr == nil {
+				lastErr = ErrNotConfigured
+			}
+			return nil, lastErr
+		}
+	}
+	return c.embeddingsAt(ctx, model, input, c.endpoint(), c.token())
+}
+
+func (c *Client) embeddingsAt(ctx context.Context, model string, input []string, endpoint, apiKey string) ([][]float32, error) {
 	if strings.TrimSpace(model) == "" {
 		return nil, errors.New("ai: embeddings: model is required")
 	}
-	if c.endpoint() == "" {
+	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
+	if endpoint == "" {
 		return nil, ErrNotConfigured
 	}
 	if len(input) == 0 {
@@ -96,19 +125,19 @@ func (c *Client) Embeddings(ctx context.Context, model string, input []string) (
 	if err != nil {
 		return nil, err
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint()+"/embeddings", bytes.NewReader(body))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+"/embeddings", bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("ai: embeddings: build request: %w", err)
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Authorization", "Bearer "+c.token())
+	httpReq.Header.Set("Authorization", "Bearer "+apiKey)
 
 	resp, err := c.http.Do(httpReq)
 	if err != nil {
 		// The underlying *url.Error carries the full URL; the visible message is
 		// scrubbed while Unwrap keeps errors.Is(context.DeadlineExceeded) working.
 		return nil, &embeddingTransportError{
-			message: "ai: embeddings request failed: " + c.redactEmbedding(err.Error()),
+			message: "ai: embeddings request failed: " + redactEmbedding(err.Error(), endpoint, apiKey),
 			cause:   err,
 		}
 	}
@@ -119,15 +148,15 @@ func (c *Client) Embeddings(ctx context.Context, model string, input []string) (
 		return nil, fmt.Errorf("ai: embeddings: read response: %w", err)
 	}
 	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("ai: embeddings HTTP %d: %s", resp.StatusCode, c.redactEmbedding(summarizeError(raw)))
+		return nil, fmt.Errorf("ai: embeddings HTTP %d: %s", resp.StatusCode, redactEmbedding(summarizeError(raw), endpoint, apiKey))
 	}
 
 	var parsed embeddingResponse
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return nil, fmt.Errorf("ai: embeddings: decode response: %w (body: %s)", err, truncate(c.redactEmbedding(string(raw)), 200))
+		return nil, fmt.Errorf("ai: embeddings: decode response: %w (body: %s)", err, truncate(redactEmbedding(string(raw), endpoint, apiKey), 200))
 	}
 	if parsed.Error != nil && parsed.Error.Message != "" {
-		return nil, fmt.Errorf("ai: embeddings provider error: %s", truncate(c.redactEmbedding(parsed.Error.Message), 300))
+		return nil, fmt.Errorf("ai: embeddings provider error: %s", truncate(redactEmbedding(parsed.Error.Message, endpoint, apiKey), 300))
 	}
 	if len(parsed.Data) == 0 {
 		return nil, errors.New("ai: embeddings: provider returned no vectors")
@@ -200,12 +229,12 @@ func (e *embeddingTransportError) Unwrap() error { return e.cause }
 //
 // Provider error bodies are untrusted: a gateway may echo the request URL or the
 // Authorization header back in its message.
-func (c *Client) redactEmbedding(s string) string {
+func redactEmbedding(s, endpoint, apiKey string) string {
 	if s == "" {
 		return ""
 	}
 	var urls []string
-	if ep := strings.TrimSpace(c.endpoint()); ep != "" {
+	if ep := strings.TrimSpace(endpoint); ep != "" {
 		urls = append(urls, ep)
 		if u, err := url.Parse(ep); err == nil {
 			if u.Host != "" {
@@ -217,7 +246,7 @@ func (c *Client) redactEmbedding(s string) string {
 		}
 	}
 	var secrets []string
-	if tok := strings.TrimSpace(c.token()); len(tok) >= 8 {
+	if tok := strings.TrimSpace(apiKey); len(tok) >= 8 {
 		secrets = append(secrets, tok)
 	}
 	// Longest first: the full URL must win over the bare host it contains.

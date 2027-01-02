@@ -255,7 +255,8 @@ func (d *Dispatcher) runHumanStatusTool(ctx context.Context, s settings.Settings
 		question = humanStatusVisionDefaultQuestion
 	}
 	vision, err := d.ai.Chat(ctx, ai.ChatRequest{
-		Model: model,
+		Purpose: settings.ModelPurposeHumanStatusVision,
+		Model:   model,
 		Messages: []ai.Message{{
 			Role: ai.RoleUser,
 			Parts: []ai.ContentPart{
@@ -641,6 +642,7 @@ func (d *Dispatcher) inferHumanStatus(ctx context.Context, conv convTarget, in *
 	maxTokens := humanStatusMaxTokens(s)
 	for round := 0; round < humanStatusMaxToolRounds; round++ {
 		req := ai.ChatRequest{
+			Purpose:     settings.ModelPurposeHumanStatus,
 			Model:       s.Model,
 			Messages:    chatMessages,
 			Temperature: 0.2,
@@ -687,6 +689,7 @@ func (d *Dispatcher) inferHumanStatus(ctx context.Context, conv convTarget, in *
 		// No tools on the retry: the model already had its chance to look at
 		// images, and a second tool loop would only make truncation more likely.
 		retry, retryErr := d.ai.Chat(ctx, ai.ChatRequest{
+			Purpose:     settings.ModelPurposeHumanStatus,
 			Model:       s.Model,
 			Messages:    retryMessages,
 			Temperature: 0.2,

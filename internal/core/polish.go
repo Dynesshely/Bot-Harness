@@ -160,6 +160,7 @@ func (d *Dispatcher) newPolish(ctx context.Context, s settings.Settings, cfg set
 
 	start := time.Now()
 	out, err := d.ai.Chat(pctx, ai.ChatRequest{
+		Purpose:     settings.ModelPurposePolish,
 		Model:       res.Model,
 		Messages:    messages,
 		Temperature: s.PolishTemperature,

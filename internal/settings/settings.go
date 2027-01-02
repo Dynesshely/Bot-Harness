@@ -117,6 +117,59 @@ type GroupOverride struct {
 	RateLimitGroupQPM int   `json:"rate_limit_group_qpm,omitempty"`
 }
 
+// Model purpose names used for per-route model selection.
+const (
+	ModelPurposeMain                = "main"
+	ModelPurposePolish              = "polish"
+	ModelPurposeTranslate           = "translate"
+	ModelPurposeJoinGate            = "join_gate"
+	ModelPurposeHumanStatus         = "human_status"
+	ModelPurposeHumanStatusVision   = "human_status_vision"
+	ModelPurposeVision              = "vision"
+	ModelPurposeMemoryExtract       = "memory_extract"
+	ModelPurposeExpressionLearn     = "expression_learn"
+	ModelPurposeExpressionSelect    = "expression_select"
+	ModelPurposeExpressionEmbedding = "expression_embedding"
+	ModelPurposeCommitment          = "commitment"
+	ModelPurposeProactive           = "proactive"
+	ModelPurposeCompact             = "compact"
+)
+
+// ModelProviders are OpenAI-compatible endpoints; APIKey is write-only.
+type ModelProvider struct {
+	ID             string `json:"id"`
+	Name           string `json:"name,omitempty"`
+	BaseURL        string `json:"base_url"`
+	APIKey         string `json:"api_key"`
+	TimeoutSeconds int    `json:"timeout_seconds,omitempty"`
+	Disabled       bool   `json:"disabled,omitempty"`
+}
+
+// ModelFallback is one alternate provider/model for a route.
+type ModelFallback struct {
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model"`
+}
+
+// ModelRoute assigns a purpose to a provider/model and optional fallbacks.
+type ModelRoute struct {
+	Purpose   string          `json:"purpose"`
+	Provider  string          `json:"provider,omitempty"`
+	Model     string          `json:"model,omitempty"`
+	MaxTokens int             `json:"max_tokens,omitempty"`
+	Fallbacks []ModelFallback `json:"fallbacks,omitempty"`
+}
+
+// ResolvedModelRoute is a provider/model ready for the AI client.
+type ResolvedModelRoute struct {
+	Provider       string
+	BaseURL        string
+	APIKey         string
+	Model          string
+	TimeoutSeconds int
+	MaxTokens      int
+}
+
 // Settings is the complete runtime configuration document.
 type Settings struct {
 	SystemPrompt string `json:"system_prompt"`
@@ -141,9 +194,14 @@ type Settings struct {
 	// effective prompt budget is min(ContextMaxTokens, ModelContextTokens) -
 	// MaxTokens, so a 1M config cannot be sent to a 128k model by accident.
 	ModelContextTokens int `json:"model_context_tokens"`
-	HistoryTTLHours    int `json:"history_ttl_hours"`
-	ReplyMaxChars      int `json:"reply_max_chars"`
-	ReplyMaxSegments   int `json:"reply_max_segments"`
+	// ModelProviders lists extra OpenAI-compatible endpoints. Empty routes keep
+	// using the legacy OpenAIBaseURL/OpenAIAPIKey fields above.
+	ModelProviders []ModelProvider `json:"model_providers"`
+	// ModelRoutes maps purposes to provider/model chains (primary + fallbacks).
+	ModelRoutes      []ModelRoute `json:"model_routes"`
+	HistoryTTLHours  int          `json:"history_ttl_hours"`
+	ReplyMaxChars    int          `json:"reply_max_chars"`
+	ReplyMaxSegments int          `json:"reply_max_segments"`
 	// ReplyDebounceMode merges consecutive un-@ group messages into one turn:
 	// off / fast / natural / steady (default natural). It is pure expression:
 	// @ / quoting the bot / commands never wait, and the merged messages keep
@@ -480,6 +538,8 @@ func Defaults() Settings {
 		ContextMaxTurns:             12,
 		ContextMaxTokens:            256000,
 		ModelContextTokens:          128000,
+		ModelProviders:              []ModelProvider{},
+		ModelRoutes:                 []ModelRoute{},
 		HistoryTTLHours:             72,
 		ReplyMaxChars:               1200,
 		ReplyMaxSegments:            3,
@@ -683,6 +743,14 @@ func MaskSecrets(s Settings) Settings {
 	s.OpenAIAPIKey = ""
 	s.QQAppSecret = ""
 	s.AdminToken = ""
+	if len(s.ModelProviders) > 0 {
+		providers := make([]ModelProvider, len(s.ModelProviders))
+		copy(providers, s.ModelProviders)
+		for i := range providers {
+			providers[i].APIKey = ""
+		}
+		s.ModelProviders = providers
+	}
 	return s
 }
 
@@ -769,7 +837,7 @@ func (m *Manager) Apply(ctx context.Context, patch map[string]json.RawMessage) (
 // They are credentials, not tunables: clearing the admin token used to leave the
 // panel authenticating an empty password (T15), and clearing the model key made
 // every model call fail with no obvious cause.
-var resetPreservedKeys = []string{"admin_token", "openai_api_key", "qq_app_secret"}
+var resetPreservedKeys = []string{"admin_token", "openai_api_key", "qq_app_secret", "model_providers"}
 
 // Reset drops every persisted override and returns to the built-in defaults,
 // preserving the three write-only credentials. If no admin token exists yet, a
@@ -785,6 +853,7 @@ func (m *Manager) Reset(ctx context.Context) (Settings, error) {
 	base.AdminToken = strings.TrimSpace(current.AdminToken)
 	base.OpenAIAPIKey = strings.TrimSpace(current.OpenAIAPIKey)
 	base.QQAppSecret = strings.TrimSpace(current.QQAppSecret)
+	base.ModelProviders = current.ModelProviders
 	if base.AdminToken == "" {
 		token, err := newAdminToken()
 		if err != nil {
@@ -806,7 +875,7 @@ func (m *Manager) Reset(ctx context.Context) (Settings, error) {
 			}
 			// Only write non-empty values: an empty secret is "not configured",
 			// and persisting "" would stop SeedFromEnv from importing it later.
-			if string(raw) == "\"\"" {
+			if string(raw) == "\"\"" || string(raw) == "[]" {
 				continue
 			}
 			values[key] = string(raw)
@@ -894,6 +963,7 @@ func validateRanges(s *Settings) error {
 			problems = append(problems, "openai_base_url must include a host")
 		}
 	}
+	problems = append(problems, validateModelRouting(*s)...)
 	if s.Temperature < 0 || s.Temperature > 2 {
 		problems = append(problems, "temperature must be within [0, 2]")
 	}
@@ -1385,6 +1455,7 @@ func normalize(s *Settings) {
 	// 端点末尾的斜杠会让拼出来的路径变成 //chat/completions，直接在这里收敛掉。
 	s.OpenAIBaseURL = strings.TrimRight(strings.TrimSpace(s.OpenAIBaseURL), "/")
 	s.OpenAIAPIKey = strings.TrimSpace(s.OpenAIAPIKey)
+	normalizeModelRouting(s)
 	s.PolishModel = strings.TrimSpace(s.PolishModel)
 	s.JoinGateModel = strings.TrimSpace(s.JoinGateModel)
 	s.ExpressionEmbeddingModel = strings.TrimSpace(s.ExpressionEmbeddingModel)
@@ -1784,6 +1855,10 @@ func applyKey(dst *Settings, key string, raw json.RawMessage) error {
 		return json.Unmarshal(raw, &dst.OpenAIBaseURL)
 	case "openai_api_key":
 		return json.Unmarshal(raw, &dst.OpenAIAPIKey)
+	case "model_providers":
+		return applyModelProviders(dst, raw)
+	case "model_routes":
+		return json.Unmarshal(raw, &dst.ModelRoutes)
 	case "quote_reply":
 		// Legacy boolean: true = occasionally, false = never. Writing it also
 		// rewrites the mode, so a patch that only touches the old key still works.

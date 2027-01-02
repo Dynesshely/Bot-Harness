@@ -29,6 +29,7 @@ import (
 	"github.com/dynesshely/bot-harness/internal/core"
 	"github.com/dynesshely/bot-harness/internal/logging"
 	"github.com/dynesshely/bot-harness/internal/media"
+	"github.com/dynesshely/bot-harness/internal/modelroute"
 	"github.com/dynesshely/bot-harness/internal/qq"
 	"github.com/dynesshely/bot-harness/internal/settings"
 	"github.com/dynesshely/bot-harness/internal/store"
@@ -518,6 +519,7 @@ func newAdminTestHarness(t *testing.T, tweaks ...func(*adminTestOpts)) *adminTes
 	h.settings = sm
 	h.aiClient.SetBaseURLResolver(func() string { return sm.Get().OpenAIBaseURL })
 	h.aiClient.SetAPIKeyResolver(func() string { return sm.Get().OpenAIAPIKey })
+	h.aiClient.SetRouteResolver(modelroute.Resolver(sm))
 	h.applySettings(t, map[string]any{
 		"admin_token":          adminTestToken,
 		"qq_app_id":            "test-app-id",

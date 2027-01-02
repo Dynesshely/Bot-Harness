@@ -159,7 +159,10 @@ type Usage struct {
 
 // ChatRequest is one completion request.
 type ChatRequest struct {
-	Model       string
+	Model string
+	// Purpose selects a configured ModelRoute (main/polish/translate/...).
+	// Empty or unmatched purposes keep the legacy single-endpoint behaviour.
+	Purpose     string
 	Messages    []Message
 	Temperature float64
 	MaxTokens   int
@@ -189,9 +192,21 @@ type ChatResult struct {
 	ToolCalls []ToolCall
 }
 
+// Route is one resolved provider/model target for a purpose. Multiple routes
+// are attempted in order and act as a fallback chain.
+type Route struct {
+	Provider       string
+	BaseURL        string
+	APIKey         string
+	Model          string
+	TimeoutSeconds int
+	MaxTokens      int
+}
+
 // Client talks to an OpenAI-compatible endpoint.
 type Client struct {
-	baseURL string
+	baseURL       string
+	routeResolver func(purpose string) []Route
 	// resolver, when set, supplies the base URL for every request. The admin
 	// panel can retarget the endpoint while the process runs, so the URL cannot
 	// be baked in at construction time.
@@ -230,6 +245,10 @@ func defaultTransport() *http.Transport {
 		ExpectContinueTimeout: 5 * time.Second,
 	}
 }
+
+// SetRouteResolver installs per-purpose provider/model routing. It overrides the
+// legacy single endpoint/key for requests with a matching Purpose.
+func (c *Client) SetRouteResolver(fn func(purpose string) []Route) { c.routeResolver = fn }
 
 // SetBaseURLResolver makes every request read the endpoint from fn instead of
 // the value passed to NewClient, so the settings panel can switch providers
@@ -291,6 +310,53 @@ var ErrReasoningOnlyCompletion = errors.New("model produced reasoning but no fin
 
 // Chat performs a completion, streaming when requested.
 func (c *Client) Chat(ctx context.Context, req ChatRequest) (*ChatResult, error) {
+	if len(req.Messages) == 0 {
+		return nil, errors.New("ai: no messages supplied")
+	}
+	var routes []Route
+	if c.routeResolver != nil && strings.TrimSpace(req.Purpose) != "" {
+		routes = c.routeResolver(req.Purpose)
+	}
+	if len(routes) == 0 {
+		return c.chatAt(ctx, req, c.endpoint(), c.token())
+	}
+	var lastErr error
+	for _, route := range routes {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if strings.TrimSpace(route.BaseURL) == "" {
+			lastErr = ErrNotConfigured
+			continue
+		}
+		attempt := req
+		if strings.TrimSpace(route.Model) != "" {
+			attempt.Model = route.Model
+		}
+		if route.MaxTokens > 0 {
+			attempt.MaxTokens = route.MaxTokens
+		}
+		if route.TimeoutSeconds > 0 {
+			attempt.Timeout = time.Duration(route.TimeoutSeconds) * time.Second
+		}
+		res, err := c.chatAt(ctx, attempt, strings.TrimRight(route.BaseURL, "/"), route.APIKey)
+		if err == nil {
+			if res.Model == "" {
+				res.Model = attempt.Model
+			}
+			return res, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = ErrNotConfigured
+	}
+	return nil, lastErr
+}
+
+// chatAt performs one completion against an explicit endpoint/key. It is used
+// both by the legacy single-endpoint path and by each route/fallback attempt.
+func (c *Client) chatAt(ctx context.Context, req ChatRequest, endpoint, apiKey string) (*ChatResult, error) {
 	if req.Timeout <= 0 {
 		req.Timeout = 5 * time.Minute
 	}
@@ -300,25 +366,17 @@ func (c *Client) Chat(ctx context.Context, req ChatRequest) (*ChatResult, error)
 	if req.Model == "" {
 		return nil, errors.New("ai: model is required")
 	}
-	if c.endpoint() == "" {
+	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
+	if endpoint == "" {
 		return nil, ErrNotConfigured
 	}
-	if len(req.Messages) == 0 {
-		return nil, errors.New("ai: no messages supplied")
-	}
-
 	start := time.Now()
-	res, err := c.do(ctx, req, req.Stream)
+	res, err := c.do(ctx, req, req.Stream, endpoint, apiKey)
 	if err != nil && req.Stream {
-		// Some compatible endpoints advertise streaming but misbehave; retry once
-		// without it rather than failing the user's message.
-		res, err = c.do(ctx, req, false)
+		res, err = c.do(ctx, req, false, endpoint, apiKey)
 	}
 	if err == nil && req.Stream && strings.TrimSpace(res.Text) == "" && len(res.ToolCalls) == 0 {
-		// The stream carried no answer. Some gateways cut the SSE body short,
-		// and a reasoning-only stream says nothing about whether the model has
-		// a final answer to give, so a plain request is always worth one try.
-		if retry, retryErr := c.do(ctx, req, false); retryErr == nil {
+		if retry, retryErr := c.do(ctx, req, false, endpoint, apiKey); retryErr == nil {
 			res = retry
 		}
 	}
@@ -326,11 +384,7 @@ func (c *Client) Chat(ctx context.Context, req ChatRequest) (*ChatResult, error)
 		return nil, err
 	}
 	res.LatencyMS = time.Since(start).Milliseconds()
-
 	if strings.TrimSpace(res.Text) == "" && len(res.ToolCalls) == 0 {
-		// Never hand the chain of thought back as the answer. A reasoning model
-		// that spent its whole budget thinking has produced nothing we may send.
-		// (A tool-calling turn legitimately has no text and is not an error.)
 		if strings.TrimSpace(res.Reasoning) != "" {
 			return nil, ErrReasoningOnlyCompletion
 		}
@@ -383,7 +437,7 @@ type wireResponse struct {
 	} `json:"error"`
 }
 
-func (c *Client) do(ctx context.Context, req ChatRequest, stream bool) (*ChatResult, error) {
+func (c *Client) do(ctx context.Context, req ChatRequest, stream bool, endpoint, apiKey string) (*ChatResult, error) {
 	body, err := json.Marshal(wireRequest{
 		Model:       req.Model,
 		Messages:    req.Messages,
@@ -397,12 +451,12 @@ func (c *Client) do(ctx context.Context, req ChatRequest, stream bool) (*ChatRes
 		return nil, err
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint()+"/chat/completions", bytes.NewReader(body))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(endpoint, "/")+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Authorization", "Bearer "+c.token())
+	httpReq.Header.Set("Authorization", "Bearer "+apiKey)
 	if stream {
 		httpReq.Header.Set("Accept", "text/event-stream")
 	}

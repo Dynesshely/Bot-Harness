@@ -179,7 +179,8 @@ func (d *Dispatcher) summarizeMessages(ctx context.Context, s settings.Settings,
 		return "", fmt.Errorf("no model configured")
 	}
 	res, err := d.ai.Chat(ctx, ai.ChatRequest{
-		Model: model,
+		Purpose: settings.ModelPurposeCompact,
+		Model:   model,
 		Messages: []ai.Message{
 			{Role: ai.RoleSystem, Content: fmt.Sprintf(
 				"你是对话压缩器。把旧对话压缩成事实摘要，保留人物关系、偏好、承诺、未完成事项与时间线；"+

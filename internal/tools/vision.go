@@ -154,7 +154,8 @@ func (t *viewImageTool) ask(ctx context.Context, cfg VisionConfig, model, questi
 	image := ai.DataURI(contentType, data)
 	call := func(maxTokens int) (*ai.ChatResult, error) {
 		return t.provider.Chat(ctx, ai.ChatRequest{
-			Model: model,
+			Purpose: "vision",
+			Model:   model,
 			Messages: []ai.Message{{
 				Role: ai.RoleUser,
 				Parts: []ai.ContentPart{

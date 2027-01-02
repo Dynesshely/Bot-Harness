@@ -15,10 +15,12 @@ import (
 // admin: one is a secret, the other hands out privileges. Both stay editable in
 // the admin panel.
 var settingsDeniedKeys = map[string]string{
-	"openai_api_key": "密钥不通过聊天修改，请到「系统设置」里填",
-	"qq_app_secret":  "QQ Secret 不通过聊天修改，请到「接入与运维」里填",
-	"admin_token":    "后台口令不通过聊天修改，请到「接入与运维」里改，避免被提示词注入锁定",
-	"admin_openids":  "管理员名单不通过聊天修改（防止一条消息就把别人提权），请到「策略配置」里改",
+	"openai_api_key":  "密钥不通过聊天修改，请到「系统设置」里填",
+	"qq_app_secret":   "QQ Secret 不通过聊天修改，请到「接入与运维」里填",
+	"admin_token":     "后台口令不通过聊天修改，请到「接入与运维」里改，避免被提示词注入锁定",
+	"admin_openids":   "管理员名单不通过聊天修改（防止一条消息就把别人提权），请到「策略配置」里改",
+	"model_providers": "模型端点与 API Key 不通过聊天修改，请到后台「模型与调试」里填",
+	"model_routes":    "模型路由不通过聊天修改，请到后台「模型与调试」里配",
 }
 
 // registerSettingsTools lets an admin change the harness through conversation.

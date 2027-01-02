@@ -33,6 +33,7 @@ import (
 	"github.com/dynesshely/bot-harness/internal/httpx"
 	"github.com/dynesshely/bot-harness/internal/logging"
 	"github.com/dynesshely/bot-harness/internal/media"
+	"github.com/dynesshely/bot-harness/internal/modelroute"
 	"github.com/dynesshely/bot-harness/internal/qq"
 	"github.com/dynesshely/bot-harness/internal/settings"
 	"github.com/dynesshely/bot-harness/internal/store"
@@ -244,6 +245,7 @@ func run() error {
 	aiClient.SetAPIKeyResolver(func() string {
 		return settingsMgr.Get().OpenAIAPIKey
 	})
+	aiClient.SetRouteResolver(modelroute.Resolver(settingsMgr))
 	// 把当前生效端点写进启动日志，排查「打到了哪个服务」时有用。
 	if aiClient.BaseURL() == "" || !aiClient.APIKeySet() {
 		appLog.Warn("模型端点或 API Key 尚未配置：请到后台「系统设置」里填写 openai_base_url 与 openai_api_key，" +

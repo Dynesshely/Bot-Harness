@@ -381,6 +381,7 @@ func (d *Dispatcher) maybeJoinGroupChat(ctx context.Context, in *Inbound, conv c
 	callCtx, cancel := context.WithTimeout(ctx, joinGateCallTimeout)
 	defer cancel()
 	res, err := d.ai.Chat(callCtx, ai.ChatRequest{
+		Purpose:     settings.ModelPurposeJoinGate,
 		Model:       model,
 		Messages:    []ai.Message{{Role: ai.RoleSystem, Content: joinGatePromptFor(d.botUsername(ctx))}, {Role: ai.RoleUser, Content: contextText}},
 		Temperature: 0.1,

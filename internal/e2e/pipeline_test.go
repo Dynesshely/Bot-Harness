@@ -26,6 +26,7 @@ import (
 	"github.com/dynesshely/bot-harness/internal/config"
 	"github.com/dynesshely/bot-harness/internal/core"
 	"github.com/dynesshely/bot-harness/internal/media"
+	"github.com/dynesshely/bot-harness/internal/modelroute"
 	"github.com/dynesshely/bot-harness/internal/qq"
 	"github.com/dynesshely/bot-harness/internal/settings"
 	"github.com/dynesshely/bot-harness/internal/store"
@@ -545,6 +546,7 @@ func newHarness(t *testing.T) *harness {
 	// 和 main.go 一样：端点与密钥每次请求重新解析，设置面板改了立刻生效。
 	h.client.SetBaseURLResolver(func() string { return sm.Get().OpenAIBaseURL })
 	h.client.SetAPIKeyResolver(func() string { return sm.Get().OpenAIAPIKey })
+	h.client.SetRouteResolver(modelroute.Resolver(sm))
 	// 端点/密钥现在只来自数据库，所以测试也得先把假上游写进设置里。
 	h.aiBaseURL = aiServer.URL + "/v1"
 	// polish_enabled 默认关：两阶段是**显式开启**的功能，老用例断言的都是

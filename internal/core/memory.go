@@ -362,6 +362,7 @@ func (d *Dispatcher) extractMemories(conversationID string, in *Inbound, cfg set
 		defer cancel()
 
 		res, err := d.backgroundChat(ctx, ai.ChatRequest{
+			Purpose:     settings.ModelPurposeMemoryExtract,
 			Model:       s.Model,
 			Messages:    []ai.Message{{Role: ai.RoleUser, Content: fmt.Sprintf(extractPrompt, inboundSpeakerTag(in), userText, reply)}},
 			Temperature: 0,
